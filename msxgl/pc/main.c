@@ -10,6 +10,7 @@
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
+#include "gen/version.h"
 #include "netgame.h"
 #include "network/net_party.h"
 
@@ -254,13 +255,22 @@ static bool Join()
 	for (int i = 0; i < NetParty_GetRoomCount(); ++i)
 	{
 		const NetParty_Room* r = NetParty_GetRoom(i);
-		if (r->Refusal != NETPARTY_REASON_NONE || (g_Pc.room && strcasecmp(g_Pc.room, (const char*)r->Name)))
+		// Com outra versao, tenta assim mesmo: quem confere e o dono da sala
+		if ((r->Refusal != NETPARTY_REASON_NONE && r->Refusal != NETPARTY_REASON_VERSION) || (g_Pc.room && strcasecmp(g_Pc.room, (const char*)r->Name)))
 			continue;
 		char name[NETPARTY_ROOM_SIZE];
 		strcpy(name, (const char*)r->Name);
 		Link_Join(g_MyName, i);
 		while (Link_GetStatus() == LINK_JOINING)
 			Wait(1);
+		if (Link_GetStatus() == LINK_VERSION)
+		{
+			static bool told;
+			if (!told)
+				Tell("Room %s has another version of the game. These bots are version " GAME_VERSION ".\n", name);
+			told = TRUE;
+			continue;
+		}
 		if (Link_GetStatus() != LINK_LOBBY && Link_GetStatus() != LINK_PLAYING)
 			return FALSE;
 		hint = 1e18;
@@ -315,7 +325,7 @@ void Menu_Results()
 static void OnSignal(int signal) { (void)signal; g_Stop = 1; }
 
 static const char g_Help[] =
-	"Bots for the network game of MSX Adventure.\n\n"
+	"Bots for the network game of MSX Adventure, version " GAME_VERSION ".\n\n"
 	"  advbots [options]            the bots enter the room that an MSX created\n"
 	"  advbots --host [options]     the PC creates the room, and the MSX enters it\n\n"
 	"  --bots N       1 or 2 (default: 2; with --host: 1, the host itself)\n"

@@ -183,12 +183,12 @@ static bool Step(int slot, Pos* p, int dir)
 	}
 	else if (x >= 160)
 	{
-		p->room = room->east;
+		p->room = Room_Next(room->east, r, p->y);
 		p->x = 0;
 	}
 	else if (x < 0)
 	{
-		p->room = room->west;
+		p->room = Room_Next(room->west, r, p->y);
 		p->x = 156;
 	}
 	if (p->room != r)

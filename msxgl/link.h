@@ -2,7 +2,7 @@
 //
 // link_party.c usa o network/net_party do MSXgl. link_stub.c e para os testes das regras.
 //
-// O jogador 0 e o dono da sala e roda o jogo. Estados podem se perder (um novo substitui o
+// O dono da sala roda o jogo. O numero de cada jogador e a sua cor e o seu castelo, sorteados pelo dono. Estados podem se perder (um novo substitui o
 // anterior); mensagens chegam a todos, inclusive a quem mandou, uma vez e em ordem.
 // Quem sai nao volta a mesma partida; quem perde a rede, ou reinicia o MSX, volta.
 #pragma once
@@ -24,6 +24,7 @@ enum LINK_STATUS
 	LINK_LOBBY,			// na sala, esperando comecar
 	LINK_PLAYING,
 	LINK_REFUSED,		// sala cheia, ja comecou ou sumiu
+	LINK_VERSION,		// o dono recusou: outra versao do jogo
 	LINK_CLOSED,		// o dono saiu
 };
 
@@ -55,6 +56,7 @@ void Link_Start();						// so o dono
 void Link_Leave();
 
 u8   Link_GetSlot();
+bool Link_IsHost();
 bool Link_IsPresent(u8 slot);
 const c8* Link_GetName(u8 slot);
 u8   Link_GetMinutes();

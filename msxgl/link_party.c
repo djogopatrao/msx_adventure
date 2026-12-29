@@ -1,8 +1,10 @@
 // MSX Adventure - a rede de link.h, pelo modulo de salas do MSXgl (network/net_party)
 #include "netgame.h"
 #include "network/net_party.h"
+#include "math.h"
+#include "bios_var.h"
 
-#define GAME_ID			"ADVENT1"		// mudar quando as regras ou os pacotes mudarem
+#define GAME_ID			"ADVENT1"		// quem tem outra versao ve a sala, mas o dono recusa: ver tools/trim_net.py
 
 static LinkMessageCB g_OnMessage;
 static bool g_Practice;					// sem rede: dois robos
@@ -15,6 +17,17 @@ static u8 g_State[LINK_STATE_MAX];		// do dono
 static u8 g_Inputs[MAX_PLAYERS - 1][LINK_INPUT_MAX];
 static u8 g_Sizes[MAX_PLAYERS];
 
+// Na rede, o lugar 0 e do dono. A cor de cada lugar vem do sorteio, que vai nas opcoes da sala; a
+// conta desfaz a si mesma, e cada um tem a mesma chance de cada cor.
+#define OPTION_COLORS	1
+static u8 g_Colors;
+
+static u8 Swap(u8 slot)
+{
+	slot = g_Colors - slot;
+	return (slot & 0x80) ? slot + MAX_PLAYERS : slot;
+}
+
 static u8* Buffer(u8 slot) { return slot ? g_Inputs[slot - 1] : g_State; }
 
 static void OnParty(u8 event, u8 slot, const u8* data, u8 size)
@@ -22,7 +35,10 @@ static void OnParty(u8 event, u8 slot, const u8* data, u8 size)
 	switch (event)
 	{
 	case NETPARTY_EVENT_REFUSED:
-		g_Ended = LINK_REFUSED;
+		g_Ended = (slot == NETPARTY_REASON_VERSION) ? LINK_VERSION : LINK_REFUSED;
+		break;
+	case NETPARTY_EVENT_ENTERED:
+		g_Colors = NetParty_GetOptions()[OPTION_COLORS] % MAX_PLAYERS;
 		break;
 	case NETPARTY_EVENT_ENDED:
 		if (slot != NETPARTY_REASON_FINISHED)
@@ -40,7 +56,7 @@ static void OnParty(u8 event, u8 slot, const u8* data, u8 size)
 		}
 		break;
 	case NETPARTY_EVENT_GAME:
-		g_OnMessage(slot, data, size);
+		g_OnMessage(Swap(slot), data, size);
 		break;
 	}
 }
@@ -104,6 +120,7 @@ void Link_Create(const c8* player, const c8* room, u8 minutes)
 {
 	g_Ended = LINK_REFUSED;				// se nao criar
 	g_Minutes = minutes;
+	g_Colors = (u8)(Math_GetRandom8() + (u8)g_JIFFY) % MAX_PLAYERS;
 	if (g_Practice)
 	{
 		g_PracticeStatus = LINK_LOBBY;
@@ -112,6 +129,7 @@ void Link_Create(const c8* player, const c8* room, u8 minutes)
 	u8 options[NETPARTY_OPTIONS_SIZE];
 	Mem_Set(0, options, sizeof(options));
 	options[0] = minutes;
+	options[OPTION_COLORS] = g_Colors;
 	NetParty_SetName(player);
 	NetParty_Create(room, options);
 }
@@ -141,15 +159,18 @@ void Link_Leave()
 		NetParty_Leave();
 }
 
-u8 Link_GetSlot() { return g_Practice ? 0 : NetParty_GetSlot(); }
+bool Link_IsHost() { return g_Practice || NetParty_IsHost(); }
+u8 Link_GetSlot() { return Swap(g_Practice ? 0 : NetParty_GetSlot()); }
 
 bool Link_IsPresent(u8 slot)
 {
+	slot = Swap(slot);
 	return g_Practice || (NetParty_IsPlaying(slot) && !NetParty_IsLost(slot));
 }
 
 const c8* Link_GetName(u8 slot)
 {
+	slot = Swap(slot);
 	if (!g_Practice)
 		return NetParty_GetName(slot);
 	return (slot == 0) ? g_MyName : (slot == 1) ? "ROBO A" : "ROBO B";
@@ -181,14 +202,14 @@ const u8* Link_ReceiveState(u8* from, u8* size)
 			g_BotTurn = 0;
 			return NULL;
 		}
-		*from = g_BotTurn;
-		*size = Bot_Think(g_BotTurn, g_State);
+		*from = Swap(g_BotTurn);
+		*size = Bot_Think(*from, g_State);
 		return g_State;
 	}
 	for (u8 s = 0; s < MAX_PLAYERS; ++s)
 		if (g_Sizes[s])
 		{
-			*from = s;
+			*from = Swap(s);
 			*size = g_Sizes[s];
 			g_Sizes[s] = 0;
 			return Buffer(s);
@@ -200,6 +221,6 @@ bool Link_SendMessage(const u8* data, u8 size)
 {
 	if (!g_Practice)
 		return NetParty_SendEvent(data, size);
-	g_OnMessage(0, data, size);
+	g_OnMessage(Swap(0), data, size);
 	return TRUE;
 }

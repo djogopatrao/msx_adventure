@@ -78,7 +78,7 @@ static void OnMessage(u8 from, const u8* data, u8 size)
 		text[n] = 0;
 		Panel_AddText(text);
 	}
-	else if (data[0] == MSG_EVENT && from == 0 && size >= 4
+	else if (data[0] == MSG_EVENT && size >= 4
 		&& data[1] < EV_COUNT && data[2] < MAX_PLAYERS && data[3] < MAX_PLAYERS)
 	{
 		u8 event = data[1];
@@ -151,8 +151,7 @@ static void ReadChat()
 static bool InBridge()
 {
 	const Object* o = &g_Objects[OBJ_BRIDGE];
-	return o->room == (i8)g_PlayerRoom && g_PlayerX + 4 > o->x && g_PlayerX <= o->x + 40
-		&& g_PlayerY + 8 > o->y && g_PlayerY < o->y + 48;
+	return o->room == (i8)g_PlayerRoom && (u16)(g_PlayerX + 3 - o->x) < 44 && (u16)(g_PlayerY + 7 - o->y) < 55;	// sem sinal, vale pelas duas pontas
 }
 
 static bool HitsWall()
@@ -163,6 +162,8 @@ static bool HitsWall()
 
 // Um jogador nao atravessa o outro, nem dragao morto, nem boca aberta (o resto do corpo, sim).
 // Se ja estao juntos, pode se afastar: e como se escapa da boca.
+static bool g_Caught;				// dentro de uma boca aberta: anda a metade da velocidade
+
 static bool Bumps(i16 oldX, i16 oldY)
 {
 	for (u8 i = 0; i < MAX_PLAYERS + NUM_DRAGONS; ++i)
@@ -194,8 +195,13 @@ static bool Bumps(i16 oldX, i16 oldY)
 			}
 		}
 		u8 dx = World_Distance(g_PlayerX, x), dy = World_Distance(g_PlayerY, y);
-		if (dx < w && dy < h && (dx < World_Distance(oldX, x) || dy < World_Distance(oldY, y)))
-			return TRUE;
+		if (dx < w && dy < h)
+		{
+			if (h == MOUTH_H)
+				g_Caught = TRUE;
+			if (dx < World_Distance(oldX, x) || dy < World_Distance(oldY, y))
+				return TRUE;
+		}
 	}
 	return FALSE;
 }
@@ -242,7 +248,7 @@ static void EnterCastle(i8 dirY)
 		if (door->attr & DOOR_OPEN)
 			enter = Object_Collide(NONE, OBJ_DOOR + s);
 		else
-			enter = (s == g_Slot && dirY < 0 && g_PlayerX + 4 > 72 && g_PlayerX < 88 && g_PlayerY >= 136 && g_PlayerY <= 148);
+			enter = (s == g_Slot && dirY < 0 && (u16)(g_PlayerX - 69) < 19 && (u16)(g_PlayerY - 136) < 13);
 		// Saiu de dentro do proprio castelo fechado: o jogo o poe no portao, que aqui e parede
 		if (s == g_Slot && dirY > 0 && g_PlayerY == 120 && !(door->attr & DOOR_OPEN))
 			g_PlayerY = 144;
@@ -268,6 +274,9 @@ static void MoveLocal()
 		g_Burden = 0;
 		g_Resting = (weight != 0);
 	}
+	if (g_Caught && (g_Frame & 1))
+		g_Resting = TRUE;
+	g_Caught = FALSE;
 	Player_ReadInput();
 	bool trigger = Player_IsTrigger() && !g_Typing;
 	bool pressed = trigger && !g_TriggerDown;
@@ -283,9 +292,7 @@ static void MoveLocal()
 		Sound_PlayEffect(SFX_DROP, 0);
 	}
 
-	u8 holder = 0;
-	while (holder < MAX_PLAYERS && g_Players[holder].held != OBJ_BRIDGE)
-		++holder;
+	u8 holder = World_HolderOf(OBJ_BRIDGE);
 	g_BridgeSolid = (holder != MAX_PLAYERS && holder != g_Slot);
 
 	i8 dirX = g_DirX, dirY = g_DirY;
@@ -573,7 +580,7 @@ static void SendInput()
 
 static void Match()
 {
-	bool host = (Link_GetSlot() == 0);
+	bool host = Link_IsHost();
 	g_Slot = Link_GetSlot();
 	g_NetGame = TRUE;
 	g_Typing = g_AskQuit = g_Quit = FALSE;
@@ -593,7 +600,7 @@ static void Match()
 		World_Start(Link_GetMinutes());
 	else
 	{
-		Game_LoadLevel(NET_LEVEL);
+		Game_LoadNetLevel();
 		g_Objects[OBJ_PORTAL].room = NONE;
 		g_Objects[OBJ_DOT].room = NONE;
 		for (u8 i = 0; i < NUM_MOVING; ++i)
@@ -626,9 +633,8 @@ static void Match()
 		if (host)
 		{
 			while ((data = Link_ReceiveState(&from, &size)) != NULL)
-				if (from != 0)
-					World_Input(from, data, size);
-			World_Input(0, g_Input, IN_SIZE);
+				World_Input(from, data, size);
+			World_Input(g_Slot, g_Input, IN_SIZE);
 			u16 now = g_JIFFY;
 			World_Step((u8)(now - last));
 			last = now;
@@ -640,8 +646,7 @@ static void Match()
 		else
 		{
 			while ((data = Link_ReceiveState(&from, &size)) != NULL)
-				if (from == 0)
-					UnpackState(data, size);
+				UnpackState(data, size);
 			SendInput();
 		}
 		SyncLocal();

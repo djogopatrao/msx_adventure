@@ -177,7 +177,7 @@ class Net:
             return
         slot = room['p'].index(m.i)
         room['p'][slot] = None
-        if slot == 0:
+        if slot == room['host']:
             for p in list(self.members(room)):
                 self.post(self.m[p], RX_CLOSED, b'')
                 self.where.pop(p)
@@ -186,10 +186,10 @@ class Net:
             self.players(room)
 
     def join(self, m, room, name):
-        slot = room['p'].index(None)
+        slot = room['host'] if room['p'] == [None] * 3 else room['p'].index(None)
         room['p'][slot], room['names'][slot] = m.i, name
         self.where[m.i] = room
-        self.post(m, RX_JOINED, [slot, room['minutes']])
+        self.post(m, RX_JOINED, [slot, room['minutes'], slot == room['host']])
         self.players(room)
         if room['on']:
             self.post(m, RX_STARTED, b'')
@@ -200,15 +200,15 @@ class Net:
             self.post(m, RX_ROOMS, [0])
             for i, r in enumerate(self.rooms.values()):
                 n = 3 - r['p'].count(None)
-                self.post(m, RX_ROOMS, bytes([i + 1, r['id'], n, r['minutes']]) + r['name'] + r['names'][0])
+                self.post(m, RX_ROOMS, bytes([i + 1, r['id'], n, r['minutes']]) + r['name'] + r['names'][r['host']])
         elif kind == TX_CREATE:
-            r = dict(id=m.i + 1, minutes=d[0], name=d[1 + NAME:12 + NAME], p=[None] * 3, names=[bytes(NAME)] * 3, on=False)
+            r = dict(id=m.i + 1, minutes=d[0], name=d[1 + NAME:12 + NAME], p=[None] * 3, names=[bytes(NAME)] * 3, on=False, host=self.args.host)
             self.rooms[r['id']] = r
             self.join(m, r, d[1:1 + NAME])
         elif kind == TX_JOIN:
             r = self.rooms.get(d[0])
             if not r or None not in r['p']:
-                self.post(m, RX_REFUSED, b'')
+                self.post(m, RX_REFUSED, [0])
             else:
                 self.join(m, r, d[1:1 + NAME])
         elif kind == TX_START and room:
@@ -220,7 +220,7 @@ class Net:
         elif kind == TX_STATE and room:
             slot = room['p'].index(m.i)
             for p in self.members(room):
-                if (p != m.i) and (slot == 0 or p == room['p'][0]):
+                if (p != m.i) and (slot == room['host'] or p == room['p'][room['host']]):
                     if self.rnd.random() * 100 < self.args.loss:
                         self.m[p].lost += 1
                     else:
@@ -335,6 +335,7 @@ def shot(net, name):
 def enter(net):
     """Do boot a partida: um cria a sala, dois entram."""
     m = net.m
+    ana, bia, caio = (6, 9, 12) if net.args.host == 0 else (12, 6, 9)        # as linhas da sala
     net.until('titulo', lambda: all(x.up for x in m), 4000, 10)
     for x in m:
         for _ in range(20):
@@ -343,6 +344,8 @@ def enter(net):
             if 'NETWORK GAME' in x.screen()[16]:
                 break
     net.until('menu', lambda: all('NETWORK GAME' in x.screen()[16] for x in m))
+    version = open(os.path.join(os.path.dirname(COM), '../../VERSION')).read().strip()
+    check('versao no menu', all('VERSION ' + version in x.screen()[20] for x in m), m[0].screen()[20])
     shot(net, 'menu')
     for x, name in zip(m, ('ANA', 'BIA', 'CAIO')):
         net.run(10)
@@ -357,7 +360,7 @@ def enter(net):
             net.run(10)
             net.type(x, 'SALA 1'); net.press(x, '\r')
             net.press(x, 'down'); net.press(x, '\r')
-            net.until('sala criada', lambda: 'ANA' in x.screen()[6])
+            net.until('sala criada', lambda: 'ANA' in x.screen()[ana])
         else:
             net.press(x, 'down'); net.press(x, '\r')
             net.until('sala na lista', lambda: 'SALA 1' in x.screen()[6])
@@ -365,8 +368,8 @@ def enter(net):
             if x is m[1]:
                 shot(net, 'lista')
             net.press(x, '\r')
-            net.until('entrou', lambda: name in x.screen()[9 if x is m[1] else 12])
-    check('nomes e minutos na sala dos tres', soon(net, lambda: all('ANA' in x.screen()[6] and 'BIA' in x.screen()[9] and 'CAIO' in x.screen()[12]
+            net.until('entrou', lambda: name in x.screen()[bia if x is m[1] else caio])
+    check('nomes e minutos na sala dos tres', soon(net, lambda: all('ANA' in x.screen()[ana] and 'BIA' in x.screen()[bia] and 'CAIO' in x.screen()[caio]
           and 'MINUTES:  09' in x.screen()[16] for x in m)), m[2].screen())
     shot(net, 'sala')
     net.press(m[0], '\r')
@@ -380,6 +383,8 @@ def quiet(net):
     for o in range(11):
         h.setobj(o, 17 if o == CUP else 26 if o < 7 else 25, 20 + 12 * o, 20, -1 if 7 <= o < 10 else -30000 if o == BAT else None)
     h.write(SYM['_g_DragonTimer'], struct.pack('<3H', 60000, 60000, 60000))
+    if h.i != net.args.host:        # sorteio: a maquina i nao e o jogador i
+        return net.run(12)
     for i, (r, x, y) in enumerate(((24, 76, 90), (4, 76, 90), (2, 76, 90))):
         net.m[i].put(r, x, y)
         h.write(SYM['_g_Players'] + PLAYER * i + 6, [255])      # nada nas maos
@@ -448,6 +453,54 @@ def t_portao(net):
     quiet(net)
 
 
+def t_mapa(net):
+    """As camaras dos castelos branco e preto nao tem outra saida, e a sala 8 fica entre a 6 e a 13."""
+    a, b = net.m[0], net.m[1]
+    def walk(m, row, start, steps=40):
+        m.put(*start); net.run(6)
+        m.key(8, row, True); net.run(steps); m.key(8, row, False); net.run(6)
+        return m.me()
+    UP, DOWN, LEFT, RIGHT = 0x20, 0x40, 0x10, 0x80
+    for m in (a, b):
+        got = walk(m, DOWN, (6, 76, 170))
+        check('do castelo preto desce para a sala nova', got[0] == 8, got)
+        shot(net, 'sala_nova')
+        got = walk(m, DOWN, (8, 76, 170))
+        check('e dela para a 13', got[0] == 13, got)
+        got = walk(m, UP, (13, 76, 12))
+        check('que sobe para ela', got[0] == 8, got)
+        got = walk(m, UP, (8, 76, 12))
+        check('e dela para o castelo preto', got[0] == 6, got)
+        # O labirinto entre a 8 e a 23
+        for what, row, start, to in (
+                ('direita da 8 fechada', RIGHT, (8, 144, 90), 8), ('esquerda da 8 fechada no alto', LEFT, (8, 12, 40), 8),
+                ('esquerda da 8 leva a 17', LEFT, (8, 12, 90), 17), ('e a 17, a 8', RIGHT, (17, 148, 90), 8),
+                ('direita da 23 leva a 15', RIGHT, (23, 144, 90), 15), ('e a 15, a 23', LEFT, (15, 8, 90), 23),
+                ('direita da 23 fechada no alto', RIGHT, (23, 144, 40), 23),
+                ('pelo alto, a 17 leva a 15', RIGHT, (17, 148, 30), 15), ('e a 15, a 17', LEFT, (15, 8, 30), 17),
+                ('por baixo, a 17 nao leva a 15', RIGHT, (17, 140, 156), 17), ('nem a 15 a 17', LEFT, (15, 12, 156), 15),
+                ('embaixo da 14 cai na 8', DOWN, (14, 76, 172), 8)):
+            got = walk(m, row, start, 20)
+            check(what, got[0] == to, got)
+        for room, front in ((27, 22), (7, 6)):
+            for row, at in ((UP, (76, 24)), (LEFT, (20, 90)), (RIGHT, (136, 90))):
+                got = walk(m, row, (room, *at))
+                check('camara %d fechada (%d)' % (room, row), got[0] == room, got)
+            shot(net, 'camara_%d' % room)
+            got = walk(m, DOWN, (room, 76, 170))
+            check('camara %d sai para a frente do castelo' % room, got[0] == front, got)
+        m.put(4, 40 + 60 * (m is b), 90)
+    # O que se carrega segue as mesmas ligacoes
+    for room, y, to in ((17, 90, 8), (17, 30, 15)):
+        a.setobj(SWORD, 25, 20, 20)
+        b.put(room, 140, y)
+        a.setobj(KEY, room, 146, y); net.run(6)
+        b.key(8, RIGHT, True); net.run(24); b.key(8, RIGHT, False); net.run(12)
+        got = b.me(), [x.obj(KEY)['room'] for x in net.m], b.player(1)['held']
+        check('a carga passa junto para a %d' % to, got == (b.me(), [to] * 3, KEY) and b.me()[0] == to, got)
+        quiet(net)
+
+
 def t_taca(net):
     h, b = net.m[0], net.m[1]
     old = h.player(1)['cup']
@@ -457,7 +510,7 @@ def t_taca(net):
     check('mensagem da taca', said(net, 'BIA GOT THE TROPHY'), b.panel())
     b.put(27, 76, 150); net.run(15)
     check('ponto por levar ao castelo', soon(net, lambda: all(x.player(1)['cup'] == old + 1 for x in net.m)), h.player(1))
-    check('a taca volta para uma sala neutra', h.obj(CUP)['room'] in (2, 3, 4, 9, 10, 11, 12, 13, 18, 19, 20, 21, 23, 24, 25, 26), h.obj(CUP))
+    check('a taca volta para uma sala neutra', h.obj(CUP)['room'] in (2, 3, 4, 8, 9, 10, 11, 12, 13, 18, 19, 20, 21, 23, 24, 25, 26), h.obj(CUP))
     check('e sai das maos', h.player(1)['held'] == -1)
     quiet(net)
 
@@ -834,6 +887,38 @@ def t_corpo(net):
     quiet(net)
 
 
+def t_mordida(net):
+    """Quem demora a reagir e comido; quem sai logo, escapa; e na boca se anda a metade da velocidade."""
+    h, b = net.m[0], net.m[1]
+    h.put(2, 40, 90)
+    def bite(row, late):
+        """Morde quem esta parado; anda late passos depois. Devolve se foi comido."""
+        net.run(150); b.put(24, 80, 90)
+        h.write(SYM['_g_DragonTimer'], [0, 0]); h.setobj(DRAGON, 24, 78, 88, 0)
+        for _ in range(90):
+            net.run(1)
+            if h.obj(DRAGON)['attr'] > 0:
+                break
+        net.run(3 * late)
+        if row:
+            b.key(8, row, True)
+        net.run(45 - 3 * late)
+        if row:
+            b.key(8, row, False)
+        dead = not h.player(1)['alive']
+        h.setobj(DRAGON, 25, 20, 20, 0 if dead else -1); h.write(SYM['_g_DragonTimer'], [0x60, 0xEA])
+        if dead:
+            net.until('renascer', lambda: h.player(1)['alive'], 500)
+            h.setobj(DRAGON, 25, 20, 20, -1); h.write(SYM['_g_DragonTimer'], [0x60, 0xEA])
+        return dead
+    check('parado e comido', bite(0, 0))
+    r = [bite(row, 0) for row in (0x10, 0x20, 0x40, 0x80)]
+    check('quem anda logo escapa para os quatro lados', not any(r), r)
+    r = [bite(row, 8) for row in (0x10, 0x80)]
+    check('quem demora 8 passos e comido', all(r), r)
+    quiet(net)
+
+
 def t_barriga(net):
     """O dragao passeia com quem comeu, que ve a contagem na propria cor, ate renascer."""
     h, b = net.m[0], net.m[1]
@@ -844,7 +929,7 @@ def t_barriga(net):
     h.write(SYM['_g_DragonTimer'], [0, 0]); h.setobj(DRAGON, 24, 78, 88, 0)
     net.until('comido', lambda: not h.player(1)['alive'], 200)
     t0 = net.now
-    net.run(6)
+    net.run(12)         # no passo em que a boca fecha, ele ainda esta nela
     seen, places, inside, digits = set(), set(), [], []
     while not h.player(1)['alive'] and net.now - t0 < 600:
         net.run(3)
@@ -867,7 +952,7 @@ def t_barriga(net):
             shot(net, 'barriga')
     s = (net.now - t0) / 60
     check('o dragao anda com ele na barriga (%d lugares, salas %s)' % (len(places), sorted({p[0] for p in places})), len(places) > 30, places)
-    check('os tres o veem dentro dela', all(inside) and len(inside) > 100, (sum(inside), len(inside)))
+    check('os tres o veem dentro dela', all(inside) and len(inside) > 100, (sum(inside), len(inside), [i for i, v in enumerate(inside) if not v]))
     check('e a tela dele acompanha', seen == {True} or sum(seen) and len(places) > 30, seen)
     check('contagem 5 4 3 2 1', digits == [5, 4, 3, 2, 1], digits)
     net.run(12)
@@ -965,6 +1050,39 @@ def s_dono(net):
     check('e o dono volta aos menus', 'YOUR NAME' in h.screen()[6], h.screen()[:8])
 
 
+def s_lugares(net):
+    """Onde a taca nasce: so nela a sala 8 conta, e nas salas do lado preto ela fica no corredor de la."""
+    h, spots = net.m[0], {}
+    for _ in range(80):
+        n = h.player(0)['cup']
+        for _ in range(10):         # a escrita pode cair no meio de um passo do dono
+            h.setobj(CUP, 0, 76, 100); net.run(4)
+            if h.player(0)['cup'] != n:
+                break
+        o = h.obj(CUP)
+        spots.setdefault(o['room'], set()).add((o['x'], o['y']))
+    neutral = {2, 3, 4, 8, 9, 10, 11, 12, 13, 18, 19, 20, 21, 23, 24, 25, 26}
+    check('salas da taca (%d de 17)' % len(spots), len(spots) > 12 and set(spots) <= neutral, spots)
+    check('e o lugar em cada uma', all(v == {(76 if k in (8, 12, 13) else 51, 153)} for k, v in spots.items()), spots)
+
+
+def s_sorteio(net):
+    """O dono da sala no castelo preto: a cor nao depende de quem criou a sala."""
+    h, b, c = net.m
+    check('cada um no castelo da sua cor', [m.me()[0] for m in net.m] == [6, 1, 22], [m.me() for m in net.m])
+    check('e com o seu nome', all(n in h.panel()[3 + i] for i, n in enumerate(('BIA', 'CAIO', 'ANA'))), h.panel()[3:6])
+    for i, m in ((2, h), (0, b), (1, c)):
+        x = h.player(i)['x']
+        m.key(8, 0x80, True); net.run(20); m.key(8, 0x80, False); net.run(12)
+        check('o jogador %d anda, e os tres veem' % i, soon(net, lambda: h.player(i)['x'] > x and same(net, lambda q: q.player(i)['x'])), [q.player(i) for q in net.m])
+    net.press(h, '\t'); net.press(h, 'a'); net.press(h, '\r')
+    check('conversa com o nome certo', said(net, 'ANA:A'), h.panel())
+    h.setobj(CUP, 7, 78, 172); h.write(SYM['_g_Players'] + PLAYER * 2 + 1, struct.pack('<Bhh', 7, 78, 172)); h.write(SYM['_g_Players'] + PLAYER * 2 + 7, [99])
+    check('o dono pontua no castelo preto, e os tres sabem', said(net, 'ANA SCORES!'), h.panel())
+    net.press(h, '\x1b'); net.press(h, 'y')
+    net.until('convidados avisados', lambda: all('THE HOST LEFT' in m.screen()[2] for m in (b, c)))
+
+
 def s_treino(net):
     """Sem a caixa de correio: a sala tem dois robos."""
     h = net.m[0]
@@ -1012,6 +1130,7 @@ def main():
     if args.only in alone:
         tests = [(args.only, alone[args.only])]
     args.practice = args.only == 'treino'
+    args.host = 2 if args.only == 'sorteio' else 0
     with tempfile.TemporaryDirectory() as tmp:
         net = Net(args, tmp)
         try:

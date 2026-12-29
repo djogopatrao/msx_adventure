@@ -1,0 +1,726 @@
+MSX ADVENTURE - MAP OF THE NETWORK GAME
+
+Made by tools/asciimap/build.sh from the data of the game. Do not edit by hand.
+
+1. THE WORLD: one letter = one room
+
+                    b
+                    |
+                    B
+                    |
+                f---R
+                    |
+                    I
+                    |
+                    H
+                    |
+                F---G
+                |
+                E   y
+                |   |
+                |   Y
+                |   |
+                C---A---D
+                        |
+                        J
+                        |
+                    w   K
+                    |   |
+                    W   |   P
+                    |   |   |
+                    M---L---O
+                    |       |
+                    N---d   Q
+
+Y W B = in front of the yellow, white and black castles (players start here)
+y w b = inside those castles (the trophy scores here)
+R = between the black castle and I. The trophy can appear here, but no other item.
+f d = the two ends of the labyrinth between R and N, which also has screens c and e. See part 4.
+All the others can receive the trophy and the other items. Lines are the main ways between rooms.
+
+Other exits, not drawn: side passages of the mazes. See in part 3 which passage of the room
+each one leads to.
+
+  E: right to H, left to H
+  F: left to I
+  G: right to I
+  H: right to E, left to E
+  I: right to F, left to G
+  J: right to K, left to K
+  K: right to J, left to J
+  c: right to f, up to d, down to R, left to e
+  d: right to e, down to c, left to f
+  e: right to c, up to f, down to f, left to d
+  f: right to d, up to e, down to e, left to c
+
+2. HOW FAR IS EACH ROOM
+
+Seconds of walking from the front of each castle to where the trophy appears, with no dragons and nothing carried.
+
+  Room  Yellow  White  Black  Closest
+  ----  ------  -----  -----  -------
+  A          2      7     18  yellow
+  C          4      9     19  yellow
+  D          3      5     16  yellow
+  E          3     10     16  yellow
+  F          6     13     18  yellow
+  G         12     18      9  black
+  H         12     16      7  black
+  I         15     13      4  black
+  J          5      6     17  yellow
+  K          8      7     18  white
+  L          9      3     13  white
+  M          9      2     10  white
+  N         12      5     10  white
+  O          9      7     17  white
+  P          8      8     18  white
+  Q         11     10     19  white
+  R         17     11      2  black
+  mean       9      9     14
+
+3. THE ROOMS: one character = one block of 8x8 pixels
+
+# = wall. A letter = floor. In one room, blocks with the same letter are connected without leaving the room;
+different letters are separate passages. A blank is floor that nobody reaches on foot.
+Openings at the edges are the exits. The number of the room in the code is in brackets.
+
+ROOM B [6] - black castle
+  #########  #########
+  #########  #########   passage a: up to b(a), down to R(a)
+  #aaaa####  ####aaaa#
+  #aaaa####  ####aaaa#
+  #aaaa####  ####aaaa#
+  #aaaa####  ####aaaa#
+  #aaaa##########aaaa#
+  #aaaa##########aaaa#
+  #aaaa##########aaaa#
+  #aaaa##########aaaa#
+  #aaaaa########aaaaa#
+  #aaaaa########aaaaa#
+  #aaaaa########aaaaa#
+  #aaaaa########aaaaa#
+  #aaaaa########aaaaa#
+  #aaaaa########aaaaa#
+  #aaaaa########aaaaa#
+  #aaaaa########aaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  ########aaaa########
+  ########aaaa########
+
+ROOM W [22] - white castle
+  #########  #########
+  #########  #########   passage a: up to w(a), down to M(a)
+  #aaaa####  ####aaaa#
+  #aaaa####  ####aaaa#
+  #aaaa####  ####aaaa#
+  #aaaa####  ####aaaa#
+  #aaaa##########aaaa#
+  #aaaa##########aaaa#
+  #aaaa##########aaaa#
+  #aaaa##########aaaa#
+  #aaaaa########aaaaa#
+  #aaaaa########aaaaa#
+  #aaaaa########aaaaa#
+  #aaaaa########aaaaa#
+  #aaaaa########aaaaa#
+  #aaaaa########aaaaa#
+  #aaaaa########aaaaa#
+  #aaaaa########aaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  ########aaaa########
+  ########aaaa########
+
+ROOM Y [1] - yellow castle
+  #########  #########
+  #########  #########   passage a: up to y(a), down to A(a)
+  #aaaa####  ####aaaa#
+  #aaaa####  ####aaaa#
+  #aaaa####  ####aaaa#
+  #aaaa####  ####aaaa#
+  #aaaa##########aaaa#
+  #aaaa##########aaaa#
+  #aaaa##########aaaa#
+  #aaaa##########aaaa#
+  #aaaaa########aaaaa#
+  #aaaaa########aaaaa#
+  #aaaaa########aaaaa#
+  #aaaaa########aaaaa#
+  #aaaaa########aaaaa#
+  #aaaaa########aaaaa#
+  #aaaaa########aaaaa#
+  #aaaaa########aaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  ########aaaa########
+  ########aaaa########
+
+ROOM A [2]
+  ########aaaa########
+  ########aaaa########   passage a: up to Y(a), left to C(a), right to D(a)
+  aaaaaaaaaaaaaaaaaaaa
+  aaaaaaaaaaaaaaaaaaaa   * = the trophy, in passage a
+  aaaaaaaaaaaaaaaaaaaa
+  aaaaaaaaaaaaaaaaaaaa
+  aaaaaaaaaaaaaaaaaaaa
+  aaaaaaaaaaaaaaaaaaaa
+  aaaaaaaaaaaaaaaaaaaa
+  aaaaaaaaaaaaaaaaaaaa
+  aaaaaaaaaaaaaaaaaaaa
+  aaaaaaaaaaaaaaaaaaaa
+  aaaaaaaaaaaaaaaaaaaa
+  aaaaaaaaaaaaaaaaaaaa
+  aaaaaaaaaaaaaaaaaaaa
+  aaaaaaaaaaaaaaaaaaaa
+  aaaaaaaaaaaaaaaaaaaa
+  aaaaaaaaaaaaaaaaaaaa
+  aaaaaaaaaaaaaaaaaaaa
+  aaaaaaaaaaaaaaaaaaaa
+  aaaaaa*aaaaaaaaaaaaa
+  aaaaaaaaaaaaaaaaaaaa
+  ####################
+  ####################
+
+ROOM C [3]
+  ########aaaa########
+  ########aaaa########   passage a: up to E(a), right to A(a)
+  #aaaaaaaaaaaaaaaaaaa
+  #aaaaaaaaaaaaaaaaaaa   * = the trophy, in passage a
+  #aaaaaaaaaaaaaaaaaaa
+  #aaaaaaaaaaaaaaaaaaa
+  #aaaaaaaaaaaaaaaaaaa
+  #aaaaaaaaaaaaaaaaaaa
+  #aaaaaaaaaaaaaaaaaaa
+  #aaaaaaaaaaaaaaaaaaa
+  #aaaaaaaaaaaaaaaaaaa
+  #aaaaaaaaaaaaaaaaaaa
+  #aaaaaaaaaaaaaaaaaaa
+  #aaaaaaaaaaaaaaaaaaa
+  #aaaaaaaaaaaaaaaaaaa
+  #aaaaaaaaaaaaaaaaaaa
+  #aaaaaaaaaaaaaaaaaaa
+  #aaaaaaaaaaaaaaaaaaa
+  #aaaaaaaaaaaaaaaaaaa
+  #aaaaaaaaaaaaaaaaaaa
+  #aaaaa*aaaaaaaaaaaaa
+  #aaaaaaaaaaaaaaaaaaa
+  ####################
+  ####################
+
+ROOM D [4]
+  ####################
+  ####################   passage a: down to J(a), left to A(a)
+  aaaaaaaaaaaaaaaaaaa#
+  aaaaaaaaaaaaaaaaaaa#   * = the trophy, in passage a
+  aaaaaaaaaaaaaaaaaaa#
+  aaaaaaaaaaaaaaaaaaa#
+  aaaaaaaaaaaaaaaaaaa#
+  aaaaaaaaaaaaaaaaaaa#
+  aaaaaaaaaaaaaaaaaaa#
+  aaaaaaaaaaaaaaaaaaa#
+  aaaaaaaaaaaaaaaaaaa#
+  aaaaaaaaaaaaaaaaaaa#
+  aaaaaaaaaaaaaaaaaaa#
+  aaaaaaaaaaaaaaaaaaa#
+  aaaaaaaaaaaaaaaaaaa#
+  aaaaaaaaaaaaaaaaaaa#
+  aaaaaaaaaaaaaaaaaaa#
+  aaaaaaaaaaaaaaaaaaa#
+  aaaaaaaaaaaaaaaaaaa#
+  aaaaaaaaaaaaaaaaaaa#
+  aaaaaa*aaaaaaaaaaaa#
+  aaaaaaaaaaaaaaaaaaa#
+  ########aaaa########
+  ########aaaa########
+
+ROOM E [9]
+  ####a#b#c##c#b#a####
+  ####a#b#c##c#b#a####   passage a: up to F(b), up to F(c), down to C(a), left to H(g), right to H(f)
+  ddd#a#b#cccc#b#a#eee   passage b: up to F(b), up to F(c)
+  ddd#a#b#cccc#b#a#eee   passage c: up to F(a)
+  ddd#a#b#cccc#b#a#eee   passage d: left to H(e), left to H(g)
+  ddd#a#b#cccc#b#a#eee   passage e: right to H(a), right to H(f)
+  #dd#a#b######b#a#ee#
+  #dd#a#b######b#a#ee#   * = the trophy, in passage a
+  #dd#a#b######b#a#ee#
+  #dd#a#b######b#a#ee#
+  ddd#a#bbbbbbbb#a#eee
+  ddd#a#bbbbbbbb#a#eee
+  ddd#a#bbbbbbbb#a#eee
+  ddd#a#bbbbbbbb#a#eee
+  ####a##########a####
+  ####a##########a####
+  ####a##########a####
+  ####a##########a####
+  aaaaaaaaaaaaaaaaaaaa
+  aaaaaaaaaaaaaaaaaaaa
+  aaaaaa*aaaaaaaaaaaaa
+  aaaaaaaaaaaaaaaaaaaa
+  ########aaaa########
+  ########aaaa########
+
+ROOM F [10]
+  ####################
+  ####################   passage a: down to E(c), left to I(c), left to I(g), right to G(b), right to G(d)
+  aaaaaaaaaaaaaaaaaaaa   passage b: down to E(a), down to E(b)
+  aaaaaaaaaaaaaaaaaaaa   passage c: down to E(a), down to E(b)
+  aaaaaaaaaaaaaaaaaaaa
+  aaaaaaaaaaaaaaaaaaaa   * = the trophy, in passage b
+  #####a########a#####
+  #####a########a#####
+  #####a########a#####
+  #####a########a#####
+  ##aaaaaaa##aaaaaaa##
+  ##aaaaaaa##aaaaaaa##
+  ##aaaaaaa##aaaaaaa##
+  ##aaaaaaa##aaaaaaa##
+  ##a#####a##a#####a##
+  ##a#####a##a#####a##
+  ##a#####a##a#####a##
+  ##a#####a##a#####a##
+  aaa#bbb#a##a#ccc#aaa
+  aaa#bbb#a##a#ccc#aaa
+  aaa#b#*#a##a#c#c#aaa
+  aaa#b#b#a##a#c#c#aaa
+  ####b#b#a##a#c#c####
+  ####b#b#a##a#c#c####
+
+ROOM G [11]
+  ####a#a#bbbb#c#c####
+  ####a#a#bbbb#c#c####   passage a: up to H(b), up to H(f)
+  bbb#aaa#bbbb#ccc#bbb   passage b: up to H(c), left to F(a), right to I(b)
+  bbb#aaa#bbbb#ccc#bbb   passage c: up to H(d), up to H(g)
+  bbb#aaa#bbbb#ccc#bbb   passage d: left to F(a)
+  bbb#aaa#bbbb#ccc#bbb   passage e: right to I(d)
+  ##b#####bbbb#####b##
+  ##b#####bbbb#####b##   * = the trophy, in passage b
+  ##b#####bbbb#####b##
+  ##b#####bbbb#####b##
+  ##bbbbbbbbbbbbbbbb##
+  ##bbbbbbbbbbbbbbbb##
+  ##bbbbbbbbbbbbbbbb##
+  ##bbbbbbbbbbbbbbbb##
+  ####bbbbbbbbbbbb####
+  ####bbbbbbbbbbbb####
+  ####bbbbbbbbbbbb####
+  ####bbbbbbbbbbbb####
+  ddd#bbbbbbbbbbbb#eee
+  ddd#bbbbbbbbbbbb#eee
+  ddd#bb*bbbbbbbbb#eee
+  ddd#bbbbbbbbbbbb#eee
+  ####################
+  ####################
+
+ROOM H [12]
+  ##a#b####cc####d#e##
+  ##a#b####cc####d#e##   passage a: up to I(d), left to E(e)
+  aaa#bbb##cc##ddd#eee   passage b: up to I(e), down to G(a)
+  aaa#bbb##cc##ddd#eee   passage c: up to I(a), down to G(b)
+  aaa#bbb##cc##ddd#eee   passage d: up to I(f), down to G(c)
+  aaa#bbb##cc##ddd#eee   passage e: up to I(g), right to E(d)
+  ######b##cc##d######   passage f: down to G(a), left to E(a), left to E(e)
+  ######b##cc##d######   passage g: down to G(c), right to E(a), right to E(d)
+  ######b##cc##d######
+  ######b##cc##d######   * = the trophy, in passage c
+  fffff#b##cc##d#ggggg
+  fffff#b##cc##d#ggggg
+  fffff#b##cc##d#ggggg
+  fffff#b##cc##d#ggggg
+  ##f#f#b##cc##d#g#g##
+  ##f#f#b##cc##d#g#g##
+  ##f#f#b##cc##d#g#g##
+  ##f#f#b##cc##d#g#g##
+  fff#f#b#cccc#d#g#ggg
+  fff#f#b#cccc#d#g#ggg
+  fff#f#b#cc*c#d#g#ggg
+  fff#f#b#cccc#d#g#ggg
+  ####f#b#cccc#d#g####
+  ####f#b#cccc#d#g####
+
+ROOM I [13]
+  ########aaaa########
+  ########aaaa########   passage a: up to R(a), down to H(c)
+  bbbb#aa#aaaa#aa#cccc   passage b: left to G(b)
+  bbbb#aa#aaaa#aa#cccc   passage c: right to F(a)
+  bbbb#aa#aaaa#aa#cccc   passage d: down to H(a), left to G(e)
+  bbbb#aa#aaaa#aa#cccc   passage e: down to H(b)
+  ##bb#aa##aa##aa#cc##   passage f: down to H(d)
+  ##bb#aa##aa##aa#cc##   passage g: down to H(e), right to F(a)
+  ##bb#aa##aa##aa#cc##
+  ##bb#aa##aa##aa#cc##   * = the trophy, in passage a
+  ##bb#aaaaaaaaaa#cc##
+  ##bb#aaaaaaaaaa#cc##
+  ##bb#aaaaaaaaaa#cc##
+  ##bb#aaaaaaaaaa#cc##
+  #########aa#########
+  #########aa#########
+  #########aa#########
+  #########aa#########
+  ddd#eeee#aa#ffff#ggg
+  ddd#eeee#aa#ffff#ggg
+  ddd#eeee#a*#ffff#ggg
+  ddd#eeee#aa#ffff#ggg
+  ##d#e####aa####f#g##
+  ##d#e####aa####f#g##
+
+ROOM J [18]
+  ########aaaa########
+  ########aaaa########   passage a: up to D(a), down to K(a), down to K(b), down to K(c), left to K(f), right to K(d)
+  bbb#aaaaaaaaaaaa#ccc   passage b: left to K(c)
+  bbb#aaaaaaaaaaaa#ccc   passage c: right to K(a)
+  bbb#aaaaaaaaaaaa#ccc
+  bbb#aaaaaaaaaaaa#ccc   * = the trophy, in passage a
+  ##b#aaa######aaa#c##
+  ##b#aaa######aaa#c##
+  ##b#aaa######aaa#c##
+  ##b#aaa######aaa#c##
+  bbb#aaaaa##aaaaa#ccc
+  bbb#aaaaa##aaaaa#ccc
+  bbb#aaaaa##aaaaa#ccc
+  bbb#aaaaa##aaaaa#ccc
+  ####a#aaa##aaa#a####
+  ####a#aaa##aaa#a####
+  ####a#aaa##aaa#a####
+  ####a#aaa##aaa#a####
+  aaaaa#aaa##aaa#aaaaa
+  aaaaa#aaa##aaa#aaaaa
+  aaaaa#*aa##aaa#aaaaa
+  aaaaa#aaa##aaa#aaaaa
+  ######a#a##a#a######
+  ######a#a##a#a######
+
+ROOM K [19]
+  ######a#b##b#c######
+  ######a#b##b#c######   passage a: up to J(a), down to L(b), left to J(c)
+  aaaaaaa#b##b#ccccccc   passage b: up to J(a), down to L(b), down to L(d)
+  aaaaaaa#b##b#ccccccc   passage c: up to J(a), down to L(d), right to J(b)
+  aaaaaaa#b##b#ccccccc   passage d: down to L(a), left to J(a)
+  aaaaaaa#b##b#ccccccc   passage e: down to L(a), down to L(c)
+  ##aaa###b##b###ccc##   passage f: down to L(c), right to J(a)
+  ##aaa###b##b###ccc##
+  ##aaa###b##b###ccc##   * = the trophy, in passage b
+  ##aaa###b##b###ccc##
+  aaaaa#bbbbbbbb#ccccc
+  aaaaa#bbbbbbbb#ccccc
+  aaaaa#bbbbbbbb#ccccc
+  aaaaa#bbbbbbbb#ccccc
+  ####a#b######b#c####
+  ####a#b######b#c####
+  ####a#b######b#c####
+  ####a#b######b#c####
+  ddd#a#b#eeee#b#c#fff
+  ddd#a#b#eeee#b#c#fff
+  ddd#a#*#eeee#b#c#fff
+  ddd#a#b#eeee#b#c#fff
+  ##d#a#b#e##e#b#c#f##
+  ##d#a#b#e##e#b#c#f##
+
+ROOM L [20]
+  ##a#b#b#a##c#d#d#c##
+  ##a#b#b#a##c#d#d#c##   passage a: up to K(d), up to K(e), left to M(a)
+  aaa#bbb#a##c#ddd#ccc   passage b: up to K(a), up to K(b)
+  aaa#bbb#a##c#ddd#ccc   passage c: up to K(e), up to K(f), right to O(a)
+  aaa#bbb#a##c#ddd#ccc   passage d: up to K(b), up to K(c)
+  aaa#bbb#a##c#ddd#ccc
+  aaa#####a##c#####ccc   * = the trophy, in passage a
+  aaa#####a##c#####ccc
+  aaa#####a##c#####ccc
+  aaa#####a##c#####ccc
+  aaaaaaaaa##ccccccccc
+  aaaaaaaaa##ccccccccc
+  aaaaaaaaa##ccccccccc
+  aaaaaaaaa##ccccccccc
+  aaa####aa##cc####ccc
+  aaa####aa##cc####ccc
+  aaa####aa##cc####ccc
+  aaa####aa##cc####ccc
+  aaa#aaaaa##ccccc#ccc
+  aaa#aaaaa##ccccc#ccc
+  aaa#aa*aa##ccccc#ccc
+  aaa#aaaaa##ccccc#ccc
+  ####################
+  ####################
+
+ROOM M [21]
+  ########aaaa########
+  ########aaaa########   passage a: up to W(a), down to N(a), right to L(a)
+  #aaaaaaaaaaaaaaaaaaa
+  #aaaaaaaaaaaaaaaaaaa   * = the trophy, in passage a
+  #aaaaaaaaaaaaaaaaaaa
+  #aaaaaaaaaaaaaaaaaaa
+  #aaaaaaaaaaaaaaaaaaa
+  #aaaaaaaaaaaaaaaaaaa
+  #aaaaaaaaaaaaaaaaaaa
+  #aaaaaaaaaaaaaaaaaaa
+  #aaaaaaaaaaaaaaaaaaa
+  #aaaaaaaaaaaaaaaaaaa
+  #aaaaaaaaaaaaaaaaaaa
+  #aaaaaaaaaaaaaaaaaaa
+  #aaaaaaaaaaaaaaaaaaa
+  #aaaaaaaaaaaaaaaaaaa
+  #aaaaaaaaaaaaaaaaaaa
+  #aaaaaaaaaaaaaaaaaaa
+  #aaaaaaaaaaaaaaaaaaa
+  #aaaaaaaaaaaaaaaaaaa
+  #aaaaa*aaaaaaaaaaaaa
+  #aaaaaaaaaaaaaaaaaaa
+  ########aaaa########
+  ########aaaa########
+
+ROOM N [23]
+  ########aaaa########
+  ########aaaa########   passage a: up to M(a), right to d(c)
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#   * = the trophy, in passage a
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaaa
+  #aaaaaaaaaaaaaaaaaaa
+  #aaaaaaaaaaaaaaaaaaa
+  #aaaaaaaaaaaaaaaaaaa
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaa*aaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  ####################
+  ####################
+
+ROOM O [24]
+  ########aaaa########
+  ########aaaa########   passage a: up to P(a), down to Q(a), left to L(c)
+  aaaaaaaaaaaaaaaaaaa#
+  aaaaaaaaaaaaaaaaaaa#   * = the trophy, in passage a
+  aaaaaaaaaaaaaaaaaaa#
+  aaaaaaaaaaaaaaaaaaa#
+  aaaaaaaaaaaaaaaaaaa#
+  aaaaaaaaaaaaaaaaaaa#
+  aaaaaaaaaaaaaaaaaaa#
+  aaaaaaaaaaaaaaaaaaa#
+  aaaaaaaaaaaaaaaaaaa#
+  aaaaaaaaaaaaaaaaaaa#
+  aaaaaaaaaaaaaaaaaaa#
+  aaaaaaaaaaaaaaaaaaa#
+  aaaaaaaaaaaaaaaaaaa#
+  aaaaaaaaaaaaaaaaaaa#
+  aaaaaaaaaaaaaaaaaaa#
+  aaaaaaaaaaaaaaaaaaa#
+  aaaaaaaaaaaaaaaaaaa#
+  aaaaaaaaaaaaaaaaaaa#
+  aaaaaa*aaaaaaaaaaaa#
+  aaaaaaaaaaaaaaaaaaa#
+  ########aaaa########
+  ########aaaa########
+
+ROOM P [25]
+  ####################
+  ####################   passage a: down to O(a)
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#   * = the trophy, in passage a
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaa*aaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  ########aaaa########
+  ########aaaa########
+
+ROOM Q [26]
+  ########aaaa########
+  ########aaaa########   passage a: up to O(a)
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#   * = the trophy, in passage a
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaa*aaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  ####################
+  ####################
+
+ROOM R [8] - between the black castle and I
+  ########aaaa########
+  ########aaaa########   passage a: up to B(a), down to I(a), left to f(c)
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#   * = the trophy, in passage a
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  aaaaaaaaaaaaaaaaaaa#
+  aaaaaaaaaaaaaaaaaaa#
+  aaaaaaaaaaaaaaaaaaa#
+  aaaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaa*aaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  ########aaaa########
+  ########aaaa########
+
+ROOM b [7] - inside the black castle (trophy goes here)
+  ####################
+  ####################   passage a: down to B(a)
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  ########aaaa########
+  ########aaaa########
+
+ROOM w [27] - inside the white castle (trophy goes here)
+  ####################
+  ####################   passage a: down to W(a)
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  ########aaaa########
+  ########aaaa########
+
+ROOM y [0] - inside the yellow castle (trophy goes here)
+  ####################
+  ####################   passage a: down to Y(a)
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  #aaaaaaaaaaaaaaaaaa#
+  ########aaaa########
+  ########aaaa########
+
+4. THE LABYRINTH BETWEEN R AND N
+
+# = wall, blank = where players can walk, : = floor that nobody reaches.
+The four screens join side by side as drawn. The marks at the two ends:
+
+  >  f joins the left side of R
+  <  d joins the right side of N
+  h  these two openings join each other, f to d
+
+Leaving by the top or by the bottom leads to the screen written there, in the same column.
+The bottom of c drops the player at the top of R, and there is no way back up.
+It is an invisible maze: the player sees only 3 blocks around.
+
+          SCREEN d [15]          SCREEN e [16]          SCREEN c [14]          SCREEN f [17]
+            top: wall              top: to f              top: to d              top: to e
+
+   0   ####################   ####  ########  ####   # # ## # ## # ## # #   ####  ########  ####
+   1   ####################   ####  ########  ####   # # ## # ## # ## # #   ####  ########  ####
+   2 h          #         #   #         #              #    # ## #    #           #      #       h
+   3 h          #         #   #         #              #    # ## #    #           #      #       h
+   4 h          #         #   #         #              #    # ## #    #           #      #       h
+   5 h          #         #   #         #              #    # ## #    #           #      #       h
+   6   ######## ######### #   #  ########  #######   ########    ########   #######      #######
+   7   ######## ######### #   #  ########  #######   ########    ########   #######      #######
+   8   ######## ######### #   #  ########  #######   ########    ########   #######      #######
+   9   ######## ######### #   #  ########  #######   ########    ########   #######      #######
+  10 <        #         #        #         #                                                     >
+  11 <        #         #        #         #                                                     >
+  12 <        #         #        #         #                                                     >
+  13 <        #         #        #         #                                                     >
+  14   ##  ########  ######   ####  ########  ####   ########    ########   #  ##############  #
+  15   ##  ########  ######   ####  ########  ####   ########    ########   #  ##############  #
+  16   ##  ########  ######   ####  ########  ####   ########    ########   #  ##############  #
+  17   ##  ########  ######   ####  ########  ####   ########    ########   #  ##############  #
+  18   #   ##   #    ##   #   #     #:::#     #                                #            #  #
+  19   #   ##   #    ##   #   #     #:::#     #                                #            #  #
+  20   #   ##   #    ##   #   #     #:::#     #                                #            #  #
+  21   #   ##   #    ##   #   #     #:::#     #                                #            #  #
+  22   # # ## # ## # ## # #   ####  ########  ####   ########    ########   ####            ####
+  23   # # ## # ## # ## # #   ####  ########  ####   ########    ########   ####            ####
+
+           bottom: to c           bottom: to f           bottom: to R           bottom: to e

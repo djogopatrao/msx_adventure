@@ -9,6 +9,7 @@ int main()
 {
 	char line[200], a[100]; int v[8];
 	srand(3);
+	g_NetGame = TRUE;
 	World_Start(5);
 	g_PlayerRoom = 1;
 	ReadMap();

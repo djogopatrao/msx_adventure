@@ -27,6 +27,8 @@
 #define BODY_H			12
 #define DRAGON_W		6			// o mesmo, com um dragao: metade dele mais metade do jogador
 #define MOUTH_H			10			// boca aberta: as linhas 0 a 11
+#define BITE_TIME		10			// passos da boca aberta ate fechar
+#define BITE_TIME_RED	6
 #define DEAD_Y			13			// morto: o corpo todo, linhas 0 a 33
 #define DEAD_H			21
 #define MAGNET_TIME		1			// perto do ima, ate soltar o objeto
@@ -100,6 +102,7 @@ const c8* Net_GetName(u8 slot);		// vale tambem depois que o jogador sai
 
 // world.c: so no dono
 u8   World_Distance(i16 a, i16 b);	// ate 255; vale para todos
+u8   World_HolderOf(u8 id);			// MAX_PLAYERS = ninguem; vale para todos
 void World_Start(u8 minutes);
 void World_Input(u8 slot, const u8* data, u8 size);
 void World_Step(u8 vblanks);
@@ -147,7 +150,7 @@ void Menu_Results();
 extern c8 g_MyName[NAME_SIZE];
 
 // adventure.c: partes do jogador usadas tambem aqui
-void Game_LoadLevel(u8 level);
+void Game_LoadNetLevel();
 void Player_ReadInput();
 bool Player_IsTrigger();
 u8   Player_ReadMenuJoystick();		// como tecla

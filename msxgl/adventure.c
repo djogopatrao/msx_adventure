@@ -426,22 +426,27 @@ static void ChangePlayerRoom()
 			g_PlayerX = 78;
 		}
 	}
-	else if (g_PlayerY < 0 && g_DirY == -1)
+	else
 	{
-		g_PlayerRoom = room->north;
-		g_PlayerY += 184;
-		Room_Show();
-	}
-	else if (g_PlayerX >= 160 && g_DirX == 1)
-	{
-		g_PlayerRoom = room->east;
-		g_PlayerX = 0;
-		Room_Show();
-	}
-	else if (g_PlayerX < 0 && g_DirX == -1)
-	{
-		g_PlayerRoom = room->west;
-		g_PlayerX = 156;
+		u8 next;
+		if (g_PlayerY < 0 && g_DirY == -1)
+		{
+			next = room->north;
+			g_PlayerY += 184;
+		}
+		else if (g_PlayerX >= 160 && g_DirX == 1)
+		{
+			next = room->east;
+			g_PlayerX = 0;
+		}
+		else if (g_PlayerX < 0 && g_DirX == -1)
+		{
+			next = room->west;
+			g_PlayerX = 156;
+		}
+		else
+			return;
+		g_PlayerRoom = Room_Next(next, g_PlayerRoom, (u8)g_PlayerY);
 		Room_Show();
 	}
 }
@@ -737,7 +742,37 @@ static bool TitleScreen()
 //-----------------------------------------------------------------------------
 // Partes do jogador que a partida em rede tambem usa
 
-void Game_LoadLevel(u8 level) { LoadLevel(level); }
+// O mapa da rede e o da fase NET_LEVEL com estas trocas: byte de g_Rooms e valor
+#define ROOM_BYTE(room, field)	((room) * 8 + (field))
+enum { R_LAYOUT = 0, R_COLOR, R_SOUTH, R_NORTH, R_EAST, R_WEST };	// ordem de Room
+static const u8 g_NetMap[] =
+{
+	// Dentro dos castelos branco e preto, uma camara vazia, como no amarelo
+	ROOM_BYTE(27, R_LAYOUT), EXIT_SOUTH,	ROOM_BYTE(27, R_COLOR), COLOR_WHITE,
+	ROOM_BYTE(27, R_NORTH), 27,				ROOM_BYTE(27, R_EAST), 27,				ROOM_BYTE(27, R_WEST), 27,
+	ROOM_BYTE(7, R_LAYOUT), EXIT_SOUTH,		ROOM_BYTE(7, R_COLOR), COLOR_BLACK,
+	ROOM_BYTE(7, R_NORTH), 7,				ROOM_BYTE(7, R_EAST), 7,				ROOM_BYTE(7, R_WEST), 7,
+	// Sala 8 (R no docs/map.txt), entre a frente do castelo preto e a 13
+	ROOM_BYTE(8, R_LAYOUT), EXIT_NORTH | EXIT_SOUTH,
+	ROOM_BYTE(8, R_NORTH), 6,				ROOM_BYTE(8, R_SOUTH), 13,
+	ROOM_BYTE(8, R_EAST), 8,				ROOM_BYTE(8, R_WEST), 17,
+	ROOM_BYTE(6, R_SOUTH), 8,				ROOM_BYTE(13, R_NORTH), 8,
+	// O labirinto que ficava atras do castelo preto liga a 8 a 23, perto do branco (ver Room_Next).
+	// A porta antiga, embaixo da 14, cai no alto da 8
+	ROOM_BYTE(17, R_EAST), 8,				ROOM_BYTE(15, R_WEST), 23,
+	ROOM_BYTE(23, R_EAST), 15,				ROOM_BYTE(14, R_SOUTH), 8,
+};
+
+void Game_LoadNetLevel()
+{
+	LoadLevel(NET_LEVEL);
+	const u8* p = g_NetMap;
+	for (u8 i = sizeof(g_NetMap) / 2; i; --i)
+	{
+		u8 at = *p++;
+		((u8*)g_Rooms)[at] = *p++;
+	}
+}
 void Player_ReadInput() { ReadInput(); }
 bool Player_IsTrigger() { return g_Trigger; }
 

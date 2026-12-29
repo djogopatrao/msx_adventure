@@ -1,0 +1,102 @@
+// Extrai o mapa da partida em rede, com as contas do proprio jogo (pc/brain.c), para o map.py.
+#include "brain.c"
+#include <string.h>
+void World_Start(u8 minutes);
+
+static bool g_Seen[NODES];			// alcancavel de algum castelo: portas fechadas, cada um entra so na sua
+static int g_Region[NODES], g_Todo[NODES];
+
+static void Explore(int slot)
+{
+	static bool seen[NODES];
+	memset(seen, 0, sizeof(seen));
+	int head = 0, tail = 0, n = NODE(Castle(slot), 76, 160);
+	seen[n] = TRUE;
+	g_Todo[tail++] = n;
+	while (head < tail)
+	{
+		g_Seen[g_Todo[head]] = TRUE;
+		Pos p = ToPos(g_Todo[head++]);
+		for (int dir = 0; dir < 4; ++dir)
+		{
+			Pos q = p;
+			if (!Step(slot, &q, dir) || seen[n = NODE(q.room, q.x, q.y)])
+				continue;
+			seen[n] = TRUE;
+			g_Todo[tail++] = n;
+		}
+	}
+}
+
+int main()
+{
+	g_NetGame = TRUE;				// o mapa da rede
+	World_Start(5);
+	g_PlayerRoom = 1;
+	ReadMap();
+	g_Pc.level = 1;					// sem contar perigos
+	int cupX = g_Objects[OBJ_CUP].x, cupY = g_Objects[OBJ_CUP].y, w = g_Objects[OBJ_CUP].w, h = g_Objects[OBJ_CUP].h;
+	for (int s = 0; s < MAX_PLAYERS; ++s)
+	{
+		g_Players[s].flags = 0;
+		g_Players[s].held = NONE;
+	}
+	for (int i = 0; i < NUM_MOVING; ++i)
+		g_Objects[i].room = NONE;
+	FILE* f = fopen("tiles.bin", "wb");
+	fwrite(g_RoomTiles, 1, sizeof(g_RoomTiles), f);
+	fclose(f);
+	Load none = { 0, 0, NONE };
+	printf("cup %d %d %d %d\n", cupX, cupY, w, h);
+	#define CUP_X(r) (((r) == 8 || (r) == 12 || (r) == 13) ? 76 : cupX)		// como em Scatter
+	printf("cupx 8 76\ncupx 12 76\ncupx 13 76\n");
+	for (int s = 0; s < MAX_PLAYERS; ++s)
+	{
+		printf("castle %d %d %d\n", s, Castle(s), Inside(s));
+		Explore(s);
+		Flood(s, (Pos){ Castle(s), 76, 160 }, &none);
+		for (int r = 0; r < NUM_ROOMS; ++r)
+		{
+			int best = FAR;
+			for (int y = 0; y < 184; ++y)
+				for (int x = 0; x < 160; ++x)
+					if (Overlaps(x, y, 4, 8, CUP_X(r), cupY, w, h) && g_Cost[NODE(r, x, y)] < best)
+						best = g_Cost[NODE(r, x, y)];
+			if (best < FAR)
+				printf("time %d %d %d\n", s, r, best);
+		}
+	}
+	// Passagens separadas de cada sala, e aonde leva cada saida
+	int count = 0;
+	for (int n = 0; n < NODES; ++n)
+	{
+		if (g_Region[n] || !g_Seen[n])
+			continue;
+		int head = 0, tail = 0;
+		g_Todo[tail++] = n;
+		g_Region[n] = ++count;
+		while (head < tail)
+		{
+			Pos p = ToPos(g_Todo[head++]);
+			for (int s = 0; s < MAX_PLAYERS; ++s)
+				for (int dir = 0; dir < 4; ++dir)
+				{
+					Pos q = p;
+					if (!Step(s, &q, dir))
+						continue;
+					int m = NODE(q.room, q.x, q.y);
+					if (q.room != p.room)
+						printf("exit %d %c %d %d %d\n", n, "NSWE"[dir], m, p.x, p.y);
+					else if (!g_Region[m])
+					{
+						g_Region[m] = count;
+						g_Todo[tail++] = m;
+					}
+				}
+		}
+	}
+	f = fopen("regions.bin", "wb");
+	fwrite(g_Region, sizeof(int), NODES, f);
+	fclose(f);
+	return 0;
+}

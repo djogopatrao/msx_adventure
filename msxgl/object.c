@@ -61,46 +61,44 @@ bool Object_Collide(i8 a, u8 b)
 void Object_Show(u8 id, i16 x, i16 y)
 {
 	const Object* obj = &g_Objects[id];
-	u8 color = obj->color, sprite = obj->sprite;
-	bool visible = (y != SPRITE_HIDE_Y);
+	u8 color = obj->color, sprite = obj->sprite, h = obj->h;
+	u8 step = (y == SPRITE_HIDE_Y) ? 0 : 16;		// escondido, todas as partes ficam nesse y
+	u8 layer = id + 1, next = 9;
 
 	if (id >= OBJ_PORTAL)
 	{
-		u8 layer = (id <= OBJ_DOT) ? 13 : 5 + id;
-		Sprite_Set(layer, x, y, sprite, color);
-		return;
+		layer = (id <= OBJ_DOT) ? 13 : 5 + id;
+		h = 0;
+	}
+	else if (IS_DOOR(id))
+	{
+		layer = DOOR_LAYER;
+		next = DOOR_LAYER2 - DOOR_LAYER;
 	}
 
-	bool door = IS_DOOR(id);
-	Sprite_Set(door ? DOOR_LAYER : id + 1, x, y, sprite, color);
+	// Um sprite a cada 16 linhas; na porta o desenho se repete
+	while (TRUE)
+	{
+		Sprite_Set(layer, x, y, sprite, color);
+		if (h <= 16)
+			break;
+		h -= 16;
+		layer += next;
+		y += step;
+		if (next == 9)
+			++sprite;
+	}
 
-	// Segundo sprite (mais de 16 linhas); na porta o desenho se repete
-	if (obj->h <= 16)
-		return;
-	u8 layer = door ? DOOR_LAYER2 : id + 10;
-	if (visible)
-		Sprite_Set(layer, x, y + 16, door ? sprite : sprite + 1, color);
-	else
-		Sprite_Hide(layer);
-
-	// Terceiro (dragoes e ponte)
-	if (obj->h <= 32)
-		return;
-	layer = id + 19;
-	if (visible)
-		Sprite_Set(layer, x, y + 32, sprite + 2, color);
-	else
-		Sprite_Hide(layer);
-
-	// Lado direito da ponte
+	// Lado direito da ponte, de baixo para cima
 	if (id != OBJ_BRIDGE)
 		return;
-	for (u8 i = 0; i < 3; ++i)
+	x += 32;
+	sprite += 3;
+	for (layer = 31; layer >= 29; --layer)
 	{
-		if (visible)
-			Sprite_Set(29 + i, x + 32, y + (i << 4), sprite + 3 + i, color);
-		else
-			Sprite_Hide(29 + i);
+		Sprite_Set(layer, x, y, sprite, color);
+		--sprite;
+		y -= step;
 	}
 }
 
@@ -186,6 +184,7 @@ void Object_ChangeRoom(u8 id)
 
 	if (newRoom != NONE)
 	{
+		newRoom = Room_Next((u8)newRoom, (u8)oldRoom, (u8)obj->y);
 		// O objeto carregado acompanha o jogador
 		if ((i8)id == g_Held && oldRoom != (i8)g_PlayerRoom)
 			newRoom = g_PlayerRoom;

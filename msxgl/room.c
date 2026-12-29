@@ -78,11 +78,10 @@ void Award_CheckCup()
 //-----------------------------------------------------------------------------
 // Labirinto invisivel (BASIC 3000-4390): so aparece o que esta a 3 tiles do jogador
 
-static u8 Distance(u8 a, u8 b) { return (a > b) ? a - b : b - a; }
-
 static bool InDarkView(u8 x, u8 y)
 {
-	return Distance(x, g_DarkX) <= DARK_RADIUS && Distance(y, g_DarkY) <= DARK_RADIUS;
+	// Sem sinal, uma so comparacao vale para os dois lados
+	return (u8)(x - g_DarkX + DARK_RADIUS) <= 2 * DARK_RADIUS && (u8)(y - g_DarkY + DARK_RADIUS) <= 2 * DARK_RADIUS;
 }
 
 static void SetDarkCenter()
@@ -206,6 +205,46 @@ static void DrawMap(bool dark)
 	}
 }
 
+// Na rede, os lados do labirinto levam a duas salas: pelo alto, 17 e 15 ainda se ligam; pelo meio,
+// a tabela leva a 8 e a 23. Nas fases de um jogador estes pares nao existem
+u8 Room_Next(u8 to, u8 from, u8 y)
+{
+	if (y < 64)
+	{
+		if (from == 17 && to == 8)
+			return 15;
+		if (from == 15 && to == 23)
+			return 17;
+	}
+	return to;
+}
+
+#if (ADV_DOS)
+// Na rede, 4 linhas de uma coluna mudam nestas salas
+static void PatchMap()
+{
+	u8 room = g_PlayerRoom, tile = TILE_EMPTY;
+	u8* p = &g_Map[10 * MAP_W];
+	if (room == 23)					// abre a direita, para a 15
+		p += MAP_W - 1;
+	else if (room == 15 || room == 17)
+	{
+		// Fecha a passagem de baixo entre a 17 e a 15, que atalhava o labirinto
+		tile = TILE_WALL;
+		p += 8 * MAP_W;
+		if (room == 17)
+			p += MAP_W - 1;
+	}
+	else if (room != 8)				// abre a esquerda, para a 17
+		return;
+	for (u8 i = 4; i; --i)
+	{
+		*p = tile;
+		p += MAP_W;
+	}
+}
+#endif
+
 // Mostra a sala g_PlayerRoom. A tela so volta a ser ligada no proximo Video_Flush.
 void Room_Show()
 {
@@ -226,6 +265,11 @@ void Room_Show()
 		BuildRoom(room->layout);
 	if (room->layout == LAYOUT_CASTLE && !(room->flags & ROOM_CLOSED))
 		Room_OpenDoor();
+
+#if (ADV_DOS)
+	if (g_NetGame)
+		PatchMap();
+#endif
 
 	// Apaga os sprites da porta
 	Sprite_Hide(12);

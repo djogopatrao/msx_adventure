@@ -23,7 +23,7 @@ isso a interrupção, o player, as músicas e as variáveis ficam acima de AA70h
 
 Telas, tiles, sprites e tabelas das fases vão compactados no fim do `.COM`. Antes de o jogo começar,
 um carregador (`tools/attach_assets.py`) os copia para um segmento da memória mapeada, e `assets.c`
-os lê pela página 1. Sobram uns 60 bytes para código abaixo de AA70h, e o arquivo está no tamanho máximo, com o
+os lê pela página 1. Sobram uns 8 bytes para código abaixo de AA70h, e o arquivo está no tamanho máximo, com o
 `CompileComplexity` alto do `project_config.js` (o build leva uns 40 s).
 
 O linker inclui módulos inteiros, então `tools/trim_net.py` copia os de rede, de contas e do VDP do MSXgl para `gen/` sem as
@@ -33,6 +33,17 @@ O jogo anda a cada 3 interrupções. Quando sobra tempo, os sprites se movem tam
 outro (`ShowStep` e `Video_Flush`). Os dois programas ligam o turbo: R800 no turbo R, 5,37 MHz nos
 Panasonic MSX2+, 8,06 MHz no SM-X e parentes, e `CHGCPU` nas placas que têm essa rotina. O `.COM` o desliga ao sair.
 
+## Versão
+
+O arquivo `VERSION` tem o número da versão: começa em 0 e sobe 1 cada vez que o jogo é testado num MSX de
+verdade. Para mudar, edite o arquivo e rode `./build.sh` e `pc/build.sh`. O número aparece no menu principal do
+`.COM` e no `advbots --help`.
+
+Só entra numa sala quem tem a mesma versão do dono dela, seja um MSX ou o PC. Quem confere é o dono, em cada pedido
+de entrada, também no de quem volta no meio da partida; o recusado lê OTHER GAME VERSION. O número vai no byte de
+versão dos pacotes do `net_party` (2 + versão, posto por `tools/trim_net.py`). Os programas de antes de haver
+versões também são recusados.
+
 ## Partida em rede (só no `.COM`)
 
 Usa o `network/net_party` do MSXgl, que precisa de uma placa com UNAPI TCP/IP. Sem rede, a sala
@@ -40,8 +51,13 @@ criada recebe dois robôs (`bots.c`), para treinar.
 
 - Quem cria a sala roda as regras (`world.c`). A cada passo recebe 6 bytes de cada convidado (sala,
   posição, direção, botão), se mudaram, e manda 71 bytes a cada um. Estados podem se perder; mensagens, não.
+- A cor e o castelo de cada um são sorteados quando a sala é criada; a sala já os mostra. Quem cria a sala não tem cor fixa.
 - Cada um começa na frente do seu castelo e entra nele sem chave; os outros precisam dela.
-- Taça no próprio castelo: 1 ponto, e ela reaparece numa sala neutra. O placar mostra taças (T),
+- O mapa é o do jogo 2 com as trocas de `g_NetMap` (`adventure.c`): dentro dos castelos branco e preto há só uma câmara
+  vazia; há uma sala nova (8, a R do `docs/map.txt`) entre a frente do castelo preto e a 13; e o labirinto que ficava atrás
+  do castelo preto liga a 8 à 23 (N), perto do branco. Os lados dele levam a salas diferentes conforme a altura
+  (`Room_Next`), e `PatchMap` abre e fecha as passagens (`room.c`). O jogo de um jogador não muda.
+- Taça no próprio castelo: 1 ponto, e ela reaparece numa sala neutra. Só ela pode aparecer também na R. O placar mostra taças (T),
   jogadores (K) e dragões mortos (D), que desempatam nessa ordem.
 - Só a espada na mão de alguém mata; encostar em quem a carrega, não. Os mortos renascem em 5 s no castelo, protegidos por 2 s.
 - Ímã na mão puxa quem carrega algo; depois de 1 s por perto, o objeto cai. A taça solta na sala vem
@@ -59,6 +75,8 @@ criada recebe dois robôs (`bots.c`), para treinar.
 - A taça atrai os três dragões, vale mais do que as chaves, e dela não se cansam. Em volta do mesmo
   objeto, ficam a distâncias iguais.
 - Ponte na mão de um jogador barra os outros.
+- O dragão que encosta em alguém abre a boca e a fecha em 0,5 s (o vermelho, em 0,3), comendo quem ainda estiver
+  nela. Dentro da boca se anda a metade da velocidade.
 - Quem é comido passeia na barriga do dragão, e a tela o acompanha, até renascer. Nesse tempo o dragão não
   morde. Quem morre vê sobre o jogo a contagem para renascer, na cor do próprio jogador.
 - O corpo de um dragão morto barra os jogadores até ele voltar. De um vivo, só a boca aberta barra; quem está
@@ -83,6 +101,9 @@ Para testar com um MSX só. Compile com `./build.sh && pc/build.sh` (precisa do 
 [docs/bot-ai.md](docs/bot-ai.md) (e `.pdf`) explica como os robôs decidem; `tools/botdoc/build.sh` refaz as figuras e o PDF,
 e `tools/botdoc/build.sh pdf`, só o PDF.
 
+[docs/map.txt](docs/map.txt) é o mapa da partida em letras: o mundo, uma letra por sala; a distância de cada sala aos
+três castelos; e cada sala, uma letra por bloco. `tools/asciimap/build.sh` o refaz e confere com o jogo.
+
 `--level 1` a `3` muda a força dos robôs; `--help` mostra o resto. O robô é o próprio código do jogo
 compilado para o PC (`pc/shim` faz as vezes do MSX): só as teclas são decididas por `pc/brain.c`, que
 procura o caminho mais barato no mapa todo, longe dos dragões e da espada dos outros.
@@ -95,7 +116,8 @@ O firewall do PC costuma barrar a descoberta das salas. Há duas saídas:
 O `openmsx_lan.py` usa o módulo WiFi simulado do `tools/nettest` do MSXgl. Precisa do clone do firmware
 `yamanooto-rede` (`PICOVERSE`) e do BIOS `pc/ESP8266.rom` (MSX-SM/WiFi, em
 github.com/ducasp/MSX-Development), que não vai para o git.
-Teste: `tests/rede_pc.py --test robos|dono [--machine msx1|msx2|msx2p|tr] [--as-msx]`.
+Teste: `tests/rede_pc.py --test robos|dono|versao [--machine msx1|msx2|msx2p|tr] [--as-msx]`. O `versao` precisa de robôs de
+outra versão: `ADV_PC_FLAGS=-DPARTY_VERSION=99 ADV_PC_OUT=out/pc/advbots_other pc/build.sh`.
 
 ## Arquivos
 
@@ -127,7 +149,7 @@ Expert). As exceções aceitas estão comentadas no próprio arquivo.
     tests/rede3.py --ext msxdos2 [--machines M,M,M] [--delay Q] [--loss P] [--only NOME] [--shots DIR]
 
 Roda a partida em rede em três MSX emulados, faz o papel da rede (com atraso e perda, se pedidos) e
-confere as regras. `--only dono` (o dono sai) e `--only treino` (robôs) rodam sozinhos. Máquinas sem memória mapeada precisam
+confere as regras. `--only dono` (o dono sai), `--only sorteio` (o dono no castelo preto), `--only lugares` (onde a taça nasce) e `--only treino` (robôs) rodam sozinhos. Máquinas sem memória mapeada precisam
 também de `--ext ram512k`.
 
     tests/turbo_smx.py      # liga e desliga os 8,06 MHz do SM-X, com as portas dele imitadas

@@ -21,6 +21,7 @@ static LinkMessageCB g_OnMessage;
 static bool g_Practice;
 static u8 g_Status;
 static u8 g_Slot;
+static bool g_Host;
 static u8 g_Present;			// um bit por jogador
 static u8 g_Minutes;
 static c8 g_Names[MAX_PLAYERS][NAME_SIZE];
@@ -72,6 +73,7 @@ void Link_Close() { Link_Leave(); }
 bool Link_IsPractice() { return g_Practice; }
 u8 Link_GetStatus() { return g_Status; }
 u8 Link_GetSlot() { return g_Slot; }
+bool Link_IsHost() { return g_Host; }
 bool Link_IsPresent(u8 slot) { return (g_Present >> slot) & 1; }
 const c8* Link_GetName(u8 slot) { return g_Names[slot]; }
 u8 Link_GetMinutes() { return g_Minutes; }
@@ -97,6 +99,7 @@ void Link_Create(const c8* player, const c8* room, u8 minutes)
 		CopyText(g_Names[1], (const u8*)"ROBO A", NAME_SIZE);
 		CopyText(g_Names[2], (const u8*)"ROBO B", NAME_SIZE);
 		g_Slot = 0;
+		g_Host = TRUE;
 		g_Present = 7;
 		g_Minutes = minutes;
 		g_Status = LINK_LOBBY;
@@ -175,10 +178,11 @@ static void Receive()
 	case RX_JOINED:
 		g_Slot = p[0];
 		g_Minutes = p[1];
+		g_Host = p[2];
 		g_Status = LINK_LOBBY;
 		break;
 	case RX_REFUSED:
-		g_Status = LINK_REFUSED;
+		g_Status = p[0] ? LINK_VERSION : LINK_REFUSED;
 		break;
 	case RX_PLAYERS:
 		g_Present = p[0];

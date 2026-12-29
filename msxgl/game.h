@@ -181,6 +181,7 @@ void Video_FlashColor(u8 color);	// todos os tiles de uma cor, ate o proximo Vid
 void Room_Init();
 u8   Room_GetTile(i16 x, i16 y);	// em pixels
 void Room_Show();
+u8   Room_Next(u8 to, u8 from, u8 y);
 void Room_OpenDoor();
 void Room_UpdateDark();
 void Room_SetThinWallColor();

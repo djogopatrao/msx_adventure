@@ -169,6 +169,13 @@ class Party:
             a = SYM['_Video_Flush']
             m.tcl('set ::V 0; debug set_bp %d {[rd4 %d] eq "%s"} {incr ::V}' % (a, a, code[a - 256:a - 252].hex()))
         time.sleep(1)
+        self.find()
+
+    def find(self):
+        """A cor de cada maquina, sorteada: a linha do painel em que esta o nome"""
+        rows = self.panel(self.m[0])[3:6]
+        self.at = [next(i for i, r in enumerate(rows) if n in r) for n in ('ANA', 'BIA', 'CAIO')[:len(self.m)]]
+        print('    castelos: ' + ', '.join('%s %s' % (n, ('amarelo', 'branco', 'preto')[i]) for n, i in zip(('ANA', 'BIA', 'CAIO'), self.at)))
 
     def rate(self, s=4):
         now = lambda: [(int(m.tcl('set ::C')), float(m.tcl('machine_info time')), int(m.tcl('set ::V'))) for m in self.m]
@@ -192,21 +199,24 @@ def turbo(m):
 def t_partida(s):
     h, b, c = s.m
     s.create(); s.start()
+    ana, bia, _ = s.at
     check('cada um no seu castelo, visto pelos tres', s.soon(lambda: all([s.player(m, i)['room'] for i in range(3)] == [1, 22, 6] for m in s.m)))
+    mine = lambda m: struct.unpack('b', s.read(m, SYM['_g_PlayerRoom'], 1))[0]
+    check('e cada MSX esta no da sua cor', all(mine(m) == [1, 22, 6][i] for m, i in zip(s.m, s.at)), ([mine(m) for m in s.m], s.at))
     print('    passos/s:', ', '.join(s.rate()))
     check('turbo ligado onde existe', all(turbo(m) in (None, True) for m in s.m), [(m.name, turbo(m)) for m in s.m])
     print('    turbo:', ', '.join('%s %s' % (m.name, turbo(m)) for m in s.m))
     s.key(b, 0x10, .5)
-    x = s.player(h, 1)['x']
-    check('convidado anda, visto pelos outros', x < 76 and s.soon(lambda: s.player(c, 1)['x'] == x == s.player(b, 1)['x']), x)
+    x = s.player(h, bia)['x']
+    check('convidado anda, visto pelos outros', x < 76 and s.soon(lambda: s.player(c, bia)['x'] == x == s.player(b, bia)['x']), x)
     b.type('\\x09', .3); b.type('oi gente\\r', .5)
     check('conversa', s.said('BIA:OI GENTE'), s.panel(c))
     # a taca na mao da BIA, dentro do castelo dela
-    s.write(h, SYM['_g_Objects'] + OBJ * CUP + 6, [27])
-    check('ponto da taca nos tres placares', s.soon(lambda: all(s.player(m, 1)['cup'] == 1 for m in s.m)))
+    s.write(h, SYM['_g_Objects'] + OBJ * CUP + 6, [(0, 27, 7)[bia]])
+    check('ponto da taca nos tres placares', s.soon(lambda: all(s.player(m, bia)['cup'] == 1 for m in s.m)))
     check('mensagem da taca', s.said('BIA SCORES!'), s.panel(c))
     # dragoes na sala da BIA e do dono: a cena mais pesada
-    s.put(0, 4, 20, 150); s.put(1, 4, 76, 90)
+    s.put(ana, 4, 20, 150); s.put(bia, 4, 76, 90)
     time.sleep(.5)
     s.write(h, SYM['_g_DragonTimer'], bytes(6))
     for i, (x, y) in enumerate(((10, 20), (140, 20), (76, 150))):
@@ -255,12 +265,13 @@ def leave(s):
 def t_queda(s):
     h, b, c = s.m
     s.create(); s.start()
-    s.write(h, SYM['_g_Players'] + PLAYER * 2 + 8, [3])
+    caio = s.at[2]
+    s.write(h, SYM['_g_Players'] + PLAYER * caio + 8, [3])
     s.apart.add(c)
     check('sem rede por 3 s: os outros sabem', s.said('CAIO LEFT', [h, b]), s.panel(h))
     s.apart.clear()
     check('a rede volta, e o jogador tambem', s.said('CAIO IS BACK', [h, b]), s.panel(h))
-    check('com o placar que tinha', s.soon(lambda: s.player(c, 2)['cup'] == 3 and s.player(c, 2)['flags'] & 3 == 3), s.player(c, 2))
+    check('com o placar que tinha', s.soon(lambda: s.player(c, caio)['cup'] == 3 and s.player(c, caio)['flags'] & 3 == 3), s.player(c, caio))
     c.type('\\x1b', .4); c.type('y', .5)
     s.until('CAIO saiu', lambda: 'YOUR NAME' in c.screen())
     c.type('\\r', .3); c.type('\\x1f', .2); c.type('\\r', .3)
@@ -277,7 +288,7 @@ def t_sozinho(s):
     s.create(); s.start()
     print('    passos/s:', ', '.join(s.rate()))
     h = s.m[0]
-    check('sem robos', [s.player(h, i)['flags'] & 1 for i in range(3)] == [1, 0, 0])
+    check('sem robos', [s.player(h, i)['flags'] & 1 for i in range(3)] == [int(i == s.at[0]) for i in range(3)])
     h.type('\\x1b', .4); h.type('y', .5)
     s.until('menu da rede', lambda: 'YOUR NAME' in h.screen())
     leave(s)

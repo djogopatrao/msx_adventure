@@ -1,6 +1,7 @@
 // MSX Adventure - menu principal, salas da rede e resultado
 #include "netgame.h"
 #include "bios_var.h"
+#include "gen/version.h"
 
 #define KEYBUF			0xFBF0
 #define KEYBUF_END		0xFC18
@@ -139,6 +140,7 @@ u8 Menu_Main()
 		VDP_WriteVRAM_16K(g_Panel + y * PANEL_W, VDP_G1_ADDR_NT + (y + 2) * 32 + 10, PANEL_W);
 	Text_Print(13, 14, "REGULAR GAME");
 	Text_Print(13, 16, "NETWORK GAME");
+	Text_Print(13, 20, "VERSION " GAME_VERSION);
 	Key_Clear();
 	g_JoyDown = TRUE;
 	Video_Flush(TICK_VBLANKS);
@@ -158,9 +160,9 @@ static bool Lobby()
 		u8 status = Link_GetStatus();
 		if (status == LINK_PLAYING)
 			return TRUE;
-		if (status == LINK_REFUSED || status == LINK_CLOSED)
+		if (status >= LINK_REFUSED)
 		{
-			Text_Fill(LEFT, 18, (status == LINK_CLOSED) ? "THE HOST LEFT" : "COULD NOT JOIN THE ROOM", WIDTH);
+			Text_Fill(LEFT, 18, (status == LINK_CLOSED) ? "THE HOST LEFT" : (status == LINK_VERSION) ? "OTHER GAME VERSION" : "COULD NOT JOIN THE ROOM", WIDTH);
 			Text_Fill(LEFT, 20, "PRESS A KEY", WIDTH);
 			while (!WaitKey()) {}
 			return FALSE;
@@ -186,13 +188,13 @@ static bool Lobby()
 				Text_PrintNumber(LEFT + 5, 16, Link_GetMinutes());
 				if (Link_IsPractice())
 					Text_Print(LEFT, 18, "NO NETWORK: PRACTICE");
-				Text_Print(LEFT, 20, (Link_GetSlot() == 0) ? "ENTER: START   ESC: LEAVE" : "WAITING FOR THE HOST");
+				Text_Print(LEFT, 20, Link_IsHost() ? "ENTER: START   ESC: LEAVE" : "WAITING FOR THE HOST");
 			}
 		}
 		u8 key = WaitKey();
 		if (key == KEYB_ESC)
 			return FALSE;
-		if (key == KEYB_ENTER && status == LINK_LOBBY && Link_GetSlot() == 0)
+		if (key == KEYB_ENTER && status == LINK_LOBBY && Link_IsHost())
 			Link_Start();
 	}
 }

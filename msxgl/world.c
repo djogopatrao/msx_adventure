@@ -9,6 +9,8 @@
 // Salas fora dos castelos e do que so se alcanca por dentro deles
 static const u8 g_Neutral[NEUTRAL_COUNT] = { 2, 3, 4, 9, 10, 11, 12, 13, 18, 19, 20, 21, 23, 24, 25, 26 };
 
+#define CUP_X_BLACK		76
+
 #define FORM_POINTS		16
 #define PLAN_STEPS		4			// potencia de 2; as duas duracoes abaixo sao multiplas
 #define FORM_CIRCLE		60			// passos em volta do jogador
@@ -67,7 +69,7 @@ u8 World_Distance(i16 a, i16 b)
 static bool IsActive(const Player* p) { return (p->flags & PF_ALIVE) != 0; }		// quem sai fica sem nenhum
 
 // Quem carrega o objeto (MAX_PLAYERS = ninguem)
-static u8 HolderOf(u8 id)
+u8 World_HolderOf(u8 id)
 {
 	u8 s = 0;
 	while (s < MAX_PLAYERS && g_Players[s].held != (i8)id)
@@ -96,8 +98,18 @@ static bool Touches(const Player* p, u8 id)
 static void Scatter(u8 id)
 {
 	Object* o = &g_Objects[id];
-	o->room = g_Neutral[Math_GetRandom8() & (NEUTRAL_COUNT - 1)];
-	o->x = g_StartX[id];
+	u8 room = g_Neutral[Math_GetRandom8() & (NEUTRAL_COUNT - 1)], x = g_StartX[id];
+	if (id == OBJ_CUP)
+	{
+		// So a taca tambem aparece na 8, com a mesma chance das outras salas: 1 em 17
+		if (Math_GetRandom8() < 15)
+			room = 8;
+		// Nestas, fica no corredor de quem vem do castelo preto (12 e 13: H e I do docs/map.txt)
+		if (room == 8 || (u8)(room - 12) < 2)
+			x = CUP_X_BLACK;
+	}
+	o->room = room;
+	o->x = x;
 	o->y = g_StartY[id];
 }
 
@@ -134,14 +146,14 @@ static void Kill(Player* p)
 	Drop(p);
 	p->flags &= ~(PF_ALIVE | PF_PULLED | PF_PROTECT);
 	p->timer = RESPAWN_TIME * g_StepsPerSecond;
-	if (g_BatHeld != NONE && HolderOf(OBJ_BAT) != MAX_PLAYERS)
+	if (g_BatHeld != NONE && World_HolderOf(OBJ_BAT) != MAX_PLAYERS)
 		g_BatHeld = NONE;
 }
 
 //-----------------------------------------------------------------------------
 void World_Start(u8 minutes)
 {
-	Game_LoadLevel(NET_LEVEL);
+	Game_LoadNetLevel();
 	g_Objects[OBJ_PORTAL].room = NONE;
 	g_Objects[OBJ_DOT].room = NONE;
 	g_BatHeld = NONE;
@@ -320,7 +332,7 @@ static void StepPlayer(u8 slot)
 				p->dropped = NONE;
 			continue;
 		}
-		if (p->held != (i8)id && p->dropped != (i8)id && HolderOf(id) == MAX_PLAYERS)
+		if (p->held != (i8)id && p->dropped != (i8)id && World_HolderOf(id) == MAX_PLAYERS)
 			Grab(p, slot, id);
 	}
 
@@ -333,21 +345,32 @@ static void StepPlayer(u8 slot)
 	}
 }
 
-// Encostar na espada que um jogador carrega mata; nele, nao
+static u8 g_Owner;
+
+// Quem encosta no objeto que outro (g_Owner) carrega, fora os que tem a marca avoid
+static u8 FindToucher(u8 id, u8 avoid)
+{
+	u8 s = MAX_PLAYERS;
+	g_Owner = World_HolderOf(id);
+	if (g_Owner != MAX_PLAYERS)
+	{
+		const Player* p = g_Players;
+		for (s = 0; s < MAX_PLAYERS; ++s, ++p)
+			if (s != g_Owner && IsActive(p) && !(p->flags & avoid) && Touches(p, id))
+				break;
+	}
+	return s;
+}
+
+// Encostar na espada que um jogador carrega mata; nele, nao. Se forem dois, o outro e no passo seguinte
 static void StepSword()
 {
-	u8 owner = HolderOf(OBJ_SWORD);
-	if (owner == MAX_PLAYERS)
+	u8 s = FindToucher(OBJ_SWORD, PF_PROTECT);
+	if (s == MAX_PLAYERS)
 		return;
-	Player* p = g_Players;
-	for (u8 s = 0; s < MAX_PLAYERS; ++s, ++p)
-	{
-		if (s == owner || !IsActive(p) || (p->flags & PF_PROTECT) || !Touches(p, OBJ_SWORD))
-			continue;
-		Kill(p);
-		++g_Players[owner].score[SCORE_KILL];
-		Net_SendEvent(EV_KILLED, s, owner);
-	}
+	Kill(&g_Players[s]);
+	++g_Players[g_Owner].score[SCORE_KILL];
+	Net_SendEvent(EV_KILLED, s, g_Owner);
 }
 
 // Encostar na taca que outro leva a derruba. Nenhum dos dois a pega antes de se afastar dela.
@@ -358,20 +381,13 @@ static void StepCup()
 		--g_CupSafe;
 		return;
 	}
-	u8 owner = HolderOf(OBJ_CUP);
-	if (owner == MAX_PLAYERS)
+	u8 s = FindToucher(OBJ_CUP, 0);
+	if (s == MAX_PLAYERS)
 		return;
-	Player* p = g_Players;
-	for (u8 s = 0; s < MAX_PLAYERS; ++s, ++p)
-	{
-		if (s == owner || !IsActive(p) || !Touches(p, OBJ_CUP))
-			continue;
-		Drop(&g_Players[owner]);
-		if (p->held != OBJ_MAGNET)		// com o ima, ela vem ate a mao
-			p->dropped = OBJ_CUP;
-		Net_SendEvent(EV_LOST, owner, s);
-		return;
-	}
+	Drop(&g_Players[g_Owner]);
+	if (g_Players[s].held != OBJ_MAGNET)		// com o ima, ela vem ate a mao
+		g_Players[s].dropped = OBJ_CUP;
+	Net_SendEvent(EV_LOST, g_Owner, s);
 }
 
 static i8 Sign(i16 v)
@@ -381,10 +397,17 @@ static i8 Sign(i16 v)
 	return (v < 0) ? -1 : 0;
 }
 
+// Um passo de um objeto solto na direcao do ima
+static void Attract(i16* v, i16 to, u8 speed)
+{
+	if (Distance(*v, to) >= MAGNET_STEP)
+		*v += (*v < to) ? speed : -(i16)speed;
+}
+
 static void StepMagnet()
 {
 	const Object* magnet = &g_Objects[OBJ_MAGNET];
-	u8 owner = HolderOf(OBJ_MAGNET);
+	u8 owner = World_HolderOf(OBJ_MAGNET);
 
 	// Na mao de um jogador, atrai os outros que carregam algo
 	for (u8 s = 0; s < MAX_PLAYERS; ++s)
@@ -420,16 +443,13 @@ static void StepMagnet()
 	{
 		u8 id = order[j];
 		Object* o = &g_Objects[id];
-		if (o->room != magnet->room || g_BatHeld == (i8)id || HolderOf(id) != MAX_PLAYERS)
+		if (o->room != magnet->room || g_BatHeld == (i8)id || World_HolderOf(id) != MAX_PLAYERS)
 			continue;
 		u8 near = (carried && id != OBJ_CUP) ? MAGNET_FOLLOW : MAGNET_STEP;
-		u8 dx = Distance(o->x, x), dy = Distance(o->y, y);
-		if (dx < near && dy < near)
+		if (Distance(o->x, x) < near && Distance(o->y, y) < near)
 			continue;						// este ja chegou: a vez e do proximo
-		if (dx >= MAGNET_STEP)
-			o->x += (o->x < x) ? speed : -(i16)speed;
-		if (dy >= MAGNET_STEP)
-			o->y += (o->y < y) ? speed : -(i16)speed;
+		Attract(&o->x, x, speed);
+		Attract(&o->y, y, speed);
 		Object_ChangeRoom(id);
 		return;
 	}
@@ -445,13 +465,13 @@ static void StepDoorsAndCup()
 		if (!(door->attr & DOOR_OPEN) && Object_Collide(OBJ_KEY_YELLOW + s, OBJ_DOOR + s))
 		{
 			door->attr |= DOOR_OPEN;
-			u8 who = HolderOf(OBJ_KEY_YELLOW + s);
+			u8 who = World_HolderOf(OBJ_KEY_YELLOW + s);
 			if (who != MAX_PLAYERS)
 				Net_SendEvent(EV_GATE, who, s);
 		}
 		if (g_Objects[OBJ_CUP].room == (i8)InsideRoom(s) && (g_Players[s].flags & PF_PRESENT))
 		{
-			u8 who = HolderOf(OBJ_CUP);
+			u8 who = World_HolderOf(OBJ_CUP);
 			if (who != MAX_PLAYERS)
 				g_Players[who].held = NONE;
 			if (g_BatHeld == OBJ_CUP)
@@ -515,16 +535,10 @@ static u8 FindPrey(const Object* from)
 
 #pragma save
 #pragma opt_code_size
+// dir: 0 a 3 = norte, sul, oeste, leste. Em Room os campos sao south, north, east, west
 u8 World_OtherExit(u8 room, u8 dir)
 {
-	const Room* r = &g_Rooms[room];
-	switch (dir)
-	{
-	case 0:  return r->north;
-	case 1:  return r->south;
-	case 2:  return r->west;
-	default: return r->east;
-	}
+	return (&g_Rooms[room].south)[dir ^ 1];
 }
 
 // Primeiro passo do caminho mais curto entre duas salas (4 = nao ha)
@@ -596,7 +610,7 @@ static void CloseMouth(u8 d)
 	Player* p = g_Players;
 	for (u8 s = 0; s < MAX_PLAYERS; ++s, ++p)
 	{
-		if (!IsActive(p) || (i8)p->room != o->room || (u16)(p->x + 1 - o->x) > 5 || (u16)(p->y - o->y) > 5)
+		if (!IsActive(p) || (i8)p->room != o->room || Distance(p->x, o->x + 2) >= DRAGON_W || Distance(p->y, o->y + 2) >= MOUTH_H)
 			continue;
 		Kill(p);
 		p->flags |= PF_EATEN;
@@ -657,7 +671,7 @@ static bool LureTo(u8 d, u8 id)
 	i8 room = o->room, goal = target->room;
 	if (goal == room)
 	{
-		u8 s = HolderOf(id);
+		u8 s = World_HolderOf(id);
 		if (s != MAX_PLAYERS)
 		{
 			if (!(g_Players[s].flags & PF_PROTECT))
@@ -715,7 +729,7 @@ static void Lure(u8 d)
 	{
 		u8 key = OBJ_KEY_YELLOW + d;
 		LureTo(d, key);
-		if (g_Objects[key].room == g_Objects[OBJ_DRAGON + d].room && HolderOf(key) == MAX_PLAYERS)
+		if (g_Objects[key].room == g_Objects[OBJ_DRAGON + d].room && World_HolderOf(key) == MAX_PLAYERS)
 			time += PLAN_STEPS;
 		else
 			time = 0;
@@ -891,7 +905,7 @@ static void StepDragons()
 				{
 					if ((i8)q->room != o->room || !IsActive(q) || (q->flags & PF_PROTECT) || !Touches(q, id))
 						continue;
-					o->attr = (id == OBJ_DRAGON_RED) ? 15 : 25;
+					o->attr = (id == OBJ_DRAGON_RED) ? BITE_TIME_RED : BITE_TIME;
 					o->x = q->x - 2;
 					o->y = q->y - 2;
 					break;
@@ -918,7 +932,7 @@ static void StepDragons()
 			{
 				o->attr = DRAGON_DEAD;
 				g_DragonTimer[d] = DRAGON_TIME * (u16)g_StepsPerSecond;
-				u8 who = HolderOf(OBJ_SWORD);
+				u8 who = World_HolderOf(OBJ_SWORD);
 				if (who != MAX_PLAYERS)
 				{
 					++g_Players[who].score[SCORE_DRAGON];
@@ -934,7 +948,7 @@ static void StepDragons()
 static void StepBat()
 {
 	Object* bat = &g_Objects[OBJ_BAT];
-	bool held = (HolderOf(OBJ_BAT) != MAX_PLAYERS);
+	bool held = (World_HolderOf(OBJ_BAT) != MAX_PLAYERS);
 
 	if (bat->attr < BAT_SEARCH)
 		++bat->attr;
@@ -975,7 +989,7 @@ static void StepBat()
 	if (bat->attr < 0 || !Object_Collide(OBJ_BAT, (u8)bat->attr))
 		return;
 	u8 id = (u8)bat->attr;
-	u8 victim = HolderOf(id);
+	u8 victim = World_HolderOf(id);
 	if (victim != MAX_PLAYERS)
 	{
 		if (held)
