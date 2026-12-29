@@ -1,0 +1,5 @@
+gen/
+out/
+emul/
+__pycache__/
+pc/ESP8266.rom
