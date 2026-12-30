@@ -579,7 +579,7 @@ static bool Roam()
 // Nao sabe onde esta a taca: visita as salas em que ela pode estar e que nao viu desde que ela sumiu
 static bool Search()
 {
-	static const u8 neutral[] = { 2, 3, 4, 8, 9, 10, 11, 12, 13, 18, 19, 20, 21, 23, 24, 25, 26 };	// como em Scatter
+	static const u8 neutral[] = { 2, 3, 4, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 23, 24, 25, 26 };	// como em Scatter
 	for (int tries = 0; tries < 2; ++tries)
 	{
 		int best = -1, bestCost = FAR;

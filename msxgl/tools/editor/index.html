@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MSX Adventure level editor</title>
+<style>
+:root{color-scheme:dark;--bg:#1b1d22;--panel:#24272e;--line:#3a3e48;--ink:#eceae4;--soft:#a3a7b0;--hot:#f0c040;--bad:#ff6b66;--ok:#58c878;--field:#181a1f}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,"DejaVu Sans",sans-serif;height:100vh;display:grid;grid-template-rows:auto 1fr;overflow:hidden}
+button,select,input{font:inherit;color:inherit;background:var(--field);border:1px solid var(--line);border-radius:4px;padding:4px 9px}
+button{cursor:pointer;background:#2f333c}button:hover{border-color:var(--soft)}
+button[aria-pressed=true]{background:var(--hot);border-color:var(--hot);color:#1b1d22}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:2px solid var(--hot);outline-offset:1px}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+header h1{font-size:15px;margin:0 8px 0 0;font-weight:650}header .gap{flex:1}
+#name{width:170px}
+main{display:grid;grid-template-columns:minmax(260px,1fr) 426px 316px;min-height:0}
+section{min-height:0;min-width:0;overflow:auto;border-right:1px solid var(--line)}
+#world{position:relative;background:#15171b;overflow:auto;touch-action:none}
+#board{position:relative}
+#board svg{position:absolute;left:0;top:0;pointer-events:none}
+.card{position:absolute;width:80px;height:96px;cursor:grab;outline:1px solid #000;touch-action:none}
+.card canvas{width:80px;height:96px;display:block;image-rendering:pixelated}
+.card.sel{outline:3px solid var(--hot)}.card.bad::after{content:"";position:absolute;right:-5px;top:-5px;width:13px;height:13px;border-radius:50%;background:var(--bad);border:2px solid #15171b}
+.card b{position:absolute;left:3px;top:3px;font-size:11px;line-height:15px;background:#15171bdd;padding:0 5px;border-radius:3px;pointer-events:none;max-width:74px;overflow:hidden;white-space:nowrap}
+.port{position:absolute;width:14px;height:14px;border-radius:50%;background:#15171b;border:2px solid var(--soft);cursor:crosshair;opacity:0;padding:0;touch-action:none}
+.card:hover .port,.card.sel .port,.linking .port{opacity:1}.port:hover{border-color:var(--hot);background:var(--hot)}
+.port.n{left:33px;top:-7px}.port.s{left:33px;bottom:-7px}.port.w{left:-7px;top:41px}.port.e{right:-7px;top:41px}
+.join{position:absolute;width:22px;height:22px;padding:0;border-radius:50%;line-height:18px;text-align:center;font-weight:700;z-index:2}
+.join.on{background:var(--ok);border-color:var(--ok);color:#10231a}.join.off{opacity:.55}.join.err{background:var(--bad);border-color:var(--bad);color:#2b0d0c}
+.hint{color:var(--soft);font-size:12.5px;margin:6px 0}
+#edit{padding:12px}#edit h2,aside h2{font-size:14px;margin:0 0 8px;font-weight:650}
+#stage{position:relative;width:384px;height:461px;touch-action:none}
+#stage canvas{width:384px;height:460.8px;display:block;image-rendering:pixelated;cursor:crosshair}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}
+.sw{width:26px;height:26px;padding:0;border-radius:4px}.sw[aria-pressed=true]{outline:3px solid var(--hot);outline-offset:1px}
+.sw.dark{width:auto;padding:0 9px;background:repeating-linear-gradient(45deg,#2f333c 0 5px,#22252b 5px 10px)}
+.exits{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:6px 8px;align-items:center}.exits select{width:100%}
+aside{overflow:auto;padding:12px}
+.obj{display:grid;grid-template-columns:34px 1fr auto;gap:8px;align-items:center;padding:4px;border-radius:4px;cursor:pointer;border:1px solid transparent}
+.obj:hover{border-color:var(--line)}.obj.sel{background:#353a45;border-color:var(--hot)}
+.obj canvas{width:32px;height:32px;background:#ccc;border-radius:3px;image-rendering:pixelated;object-fit:contain}.obj small{color:var(--soft);display:block}
+.obj button{padding:1px 7px}
+#checks{list-style:none;padding:0;margin:0 0 16px}#checks li{padding:6px 8px;margin:4px 0;border-left:4px solid var(--bad);background:#2d2527;cursor:pointer;border-radius:0 4px 4px 0;font-size:13px}
+#checks li.warn{border-color:var(--hot);background:#2c2a22}#checks li.good{border-color:var(--ok);background:#222c26;cursor:default}
+#pix{width:224px;height:224px;touch-action:none;cursor:crosshair;image-rendering:pixelated;display:block}
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:16px;max-width:430px}dialog::backdrop{background:#000a}
+dialog label{display:block;margin:8px 0}
+@media(max-width:1000px){body{height:auto;overflow:auto}main{grid-template-columns:1fr}#world{height:60vh}}
+</style>
+<header>
+<h1>Adventure level editor</h1>
+<input id="name" aria-label="Level name">
+<select id="tpl" aria-label="Start from"><option value="">New from…</option></select>
+<button id="open">Open…</button><button id="save">Save level</button><input id="file" type="file" accept=".json" hidden>
+<button id="undo">Undo</button><button id="redo">Redo</button>
+<span class="gap"></span><span id="count" role="status"></span>
+</header>
+<main>
+<section id="world" aria-label="Map"><div id="board"></div></section>
+<section id="edit">
+<h2 id="title"></h2>
+<div class="row"><button id="plot" aria-pressed="true">Plot wall</button><button id="erase">Unplot</button><button id="frame">Reset walls</button><span class="gap" style="flex:1"></span><button id="castle">Make castle…</button><button id="del">Delete room</button></div>
+<div id="stage"><canvas id="cv" width="640" height="768"></canvas></div>
+<p class="hint" id="hint"></p>
+<div class="row" id="colors" role="group" aria-label="Room colour"></div>
+<h2>Exits: where each side leads</h2>
+<div class="exits" id="exits"></div>
+<label class="row"><input type="checkbox" id="both" checked> Also set the way back in the other room</label>
+</section>
+<aside>
+<h2>Checks</h2><ul id="checks"></ul>
+<h2>Items and dragons</h2><p class="hint">Pick one, then click in the room to place it. Drag it to move it.</p>
+<div id="objs"></div>
+<div class="row" id="ocolors" role="group" aria-label="Colour of the selected item"></div>
+<div class="row"><button id="newitem">New item…</button><button id="edititem">Redraw…</button><button id="orig">Original look</button></div>
+</aside>
+</main>
+<dialog id="dcastle"><form method="dialog"><h2>Castle</h2>
+<label>Opened by <select id="ckey"></select></label><label>Its gate leads to <select id="cin"></select></label>
+<p class="hint">The castle's walls are fixed by the game. Players leave the inside room by its south exit.</p>
+<div class="row"><button value="ok" id="cok">Place castle</button><button value="remove" id="crem">Remove castle</button><button value="">Cancel</button></div></form></dialog>
+<dialog id="ditem"><form method="dialog"><h2 id="ihead">New item</h2>
+<label>Name <input id="iname" maxlength="24"></label><label>Works like <select id="ibase"></select></label>
+<p class="hint">The game has one item of each kind, so this one takes that item's place.</p>
+<canvas id="pix" width="224" height="224"></canvas><p class="hint">Click or drag to draw. Players touch the area inside the dashed box.</p>
+<div class="row"><button value="ok">Use item</button><button type="button" id="iclear">Clear</button><button value="">Cancel</button></div></form></dialog>
+<script src="data.js"></script>
+<script src="editor.js"></script>
+</html>

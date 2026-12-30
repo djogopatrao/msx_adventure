@@ -51,8 +51,19 @@ int main()
 	fclose(f);
 	Load none = { 0, 0, NONE };
 	printf("cup %d %d %d %d\n", cupX, cupY, w, h);
-	#define CUP_X(r) (((r) == 8 || (r) == 12 || (r) == 13) ? 76 : cupX)		// como em Scatter
-	printf("cupx 8 76\ncupx 12 76\ncupx 13 76\n");
+	static const int spots[][3] = { { 8, 76, 153 }, { 12, 76, 153 }, { 13, 76, 153 }, { 9, 88, 153 }, { 10, 112, 25 }, { 11, 16, 153 }, { 16, 36, 153 } };	// como g_CupSpots
+	int spotX[NUM_ROOMS], spotY[NUM_ROOMS];
+	for (int r = 0; r < NUM_ROOMS; ++r)
+	{
+		spotX[r] = cupX;
+		spotY[r] = cupY;
+	}
+	for (int i = 0; i < (int)(sizeof(spots) / sizeof(spots[0])); ++i)
+	{
+		spotX[spots[i][0]] = spots[i][1];
+		spotY[spots[i][0]] = spots[i][2];
+		printf("spot %d %d %d\n", spots[i][0], spots[i][1], spots[i][2]);
+	}
 	for (int s = 0; s < MAX_PLAYERS; ++s)
 	{
 		printf("castle %d %d %d\n", s, Castle(s), Inside(s));
@@ -63,7 +74,7 @@ int main()
 			int best = FAR;
 			for (int y = 0; y < 184; ++y)
 				for (int x = 0; x < 160; ++x)
-					if (Overlaps(x, y, 4, 8, CUP_X(r), cupY, w, h) && g_Cost[NODE(r, x, y)] < best)
+					if (Overlaps(x, y, 4, 8, spotX[r], spotY[r], w, h) && g_Cost[NODE(r, x, y)] < best)
 						best = g_Cost[NODE(r, x, y)];
 			if (best < FAR)
 				printf("time %d %d %d\n", s, r, best);

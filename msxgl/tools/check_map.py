@@ -28,16 +28,17 @@ rom = symbols('out/adventure.map')
 check(rom['_g_LastAddr'] <= 0xC000, 'a ROM passou de 32 KB')
 print('ROM: %d bytes livres; RAM: ate 0x%04X' % (0xC000 - rom['_g_LastAddr'], rom['s__HEAP']))
 
-com = symbols('out/%s/adventure.map' % (sys.argv[1] if len(sys.argv) > 1 else 'dos'))
-high = com['s__HIMEM'] + com['l__HIMEM']
-check(com['_g_LastAddr'] <= com['s__HIMEM'], 'o codigo do .COM chegou a area da interrupcao')
-check(com['s__HIMEM'] >= 0x8000 and high <= AKM_BUFFER, 'a area da interrupcao passou do buffer do player')
-check(com['s__DATA'] == DATA >= AKM_BUFFER + AKM_SIZE, 'as variaveis nao comecam onde deviam')
-check(com['s__HEAP'] + STACK <= TPA_MIN, 'as variaveis e a pilha passaram do limite')
-for name in RESIDENT:
-    check(com[name] >= 0x8000, '%s ficou em %04Xh, abaixo de 8000h' % (name, com[name]))
-print('COM: codigo ate 0x%04X (%d livres); interrupcao ate 0x%04X; RAM ate 0x%04X'
-      % (com['_g_LastAddr'], com['s__HIMEM'] - com['_g_LastAddr'], high, com['s__HEAP']))
+if sys.argv[1:] != ['rom']:              # rom: so o cartucho
+    com = symbols('out/%s/adventure.map' % (sys.argv[1] if len(sys.argv) > 1 else 'dos'))
+    high = com['s__HIMEM'] + com['l__HIMEM']
+    check(com['_g_LastAddr'] <= com['s__HIMEM'], 'o codigo do .COM chegou a area da interrupcao')
+    check(com['s__HIMEM'] >= 0x8000 and high <= AKM_BUFFER, 'a area da interrupcao passou do buffer do player')
+    check(com['s__DATA'] == DATA >= AKM_BUFFER + AKM_SIZE, 'as variaveis nao comecam onde deviam')
+    check(com['s__HEAP'] + STACK <= TPA_MIN, 'as variaveis e a pilha passaram do limite')
+    for name in RESIDENT:
+        check(com[name] >= 0x8000, '%s ficou em %04Xh, abaixo de 8000h' % (name, com[name]))
+    print('COM: codigo ate 0x%04X (%d livres); interrupcao ate 0x%04X; RAM ate 0x%04X'
+          % (com['_g_LastAddr'], com['s__HIMEM'] - com['_g_LastAddr'], high, com['s__HEAP']))
 
 for e in errors:
     print('ERRO: ' + e, file=sys.stderr)

@@ -36,6 +36,7 @@ Y W B = in front of the yellow, white and black castles (players start here)
 y w b = inside those castles (the trophy scores here)
 R = between the black castle and I. The trophy can appear here, but no other item.
 f d = the two ends of the labyrinth between R and N, which also has screens c and e. See part 4.
+    The trophy can appear in the four of them, but no other item.
 All the others can receive the trophy and the other items. Lines are the main ways between rooms.
 
 Other exits, not drawn: side passages of the mazes. See in part 3 which passage of the room
@@ -62,9 +63,9 @@ Seconds of walking from the front of each castle to where the trophy appears, wi
   A          2      7     18  yellow
   C          4      9     19  yellow
   D          3      5     16  yellow
-  E          3     10     16  yellow
-  F          6     13     18  yellow
-  G         12     18      9  black
+  E          3     10     17  yellow
+  F          9     17     10  yellow
+  G         11     19     12  yellow
   H         12     16      7  black
   I         15     13      4  black
   J          5      6     17  yellow
@@ -76,7 +77,11 @@ Seconds of walking from the front of each castle to where the trophy appears, wi
   P          8      8     18  white
   Q         11     10     19  white
   R         17     11      2  black
-  mean       9      9     14
+  c         16      9      6  black
+  d         13      6      6  black
+  e         16      9      9  white
+  f         14      7     10  white
+  mean      10      9     12
 
 3. THE ROOMS: one character = one block of 8x8 pixels
 
@@ -261,7 +266,7 @@ ROOM E [9]
   ####a##########a####
   aaaaaaaaaaaaaaaaaaaa
   aaaaaaaaaaaaaaaaaaaa
-  aaaaaa*aaaaaaaaaaaaa
+  aaaaaaaaaaa*aaaaaaaa
   aaaaaaaaaaaaaaaaaaaa
   ########aaaa########
   ########aaaa########
@@ -271,8 +276,8 @@ ROOM F [10]
   ####################   passage a: down to E(c), left to I(c), left to I(g), right to G(b), right to G(d)
   aaaaaaaaaaaaaaaaaaaa   passage b: down to E(a), down to E(b)
   aaaaaaaaaaaaaaaaaaaa   passage c: down to E(a), down to E(b)
-  aaaaaaaaaaaaaaaaaaaa
-  aaaaaaaaaaaaaaaaaaaa   * = the trophy, in passage b
+  aaaaaaaaaaaaaa*aaaaa
+  aaaaaaaaaaaaaaaaaaaa   * = the trophy, in passage a
   #####a########a#####
   #####a########a#####
   #####a########a#####
@@ -287,7 +292,7 @@ ROOM F [10]
   ##a#####a##a#####a##
   aaa#bbb#a##a#ccc#aaa
   aaa#bbb#a##a#ccc#aaa
-  aaa#b#*#a##a#c#c#aaa
+  aaa#b#b#a##a#c#c#aaa
   aaa#b#b#a##a#c#c#aaa
   ####b#b#a##a#c#c####
   ####b#b#a##a#c#c####
@@ -300,7 +305,7 @@ ROOM G [11]
   bbb#aaa#bbbb#ccc#bbb   passage d: left to F(a)
   bbb#aaa#bbbb#ccc#bbb   passage e: right to I(d)
   ##b#####bbbb#####b##
-  ##b#####bbbb#####b##   * = the trophy, in passage b
+  ##b#####bbbb#####b##   * = the trophy, in passage d
   ##b#####bbbb#####b##
   ##b#####bbbb#####b##
   ##bbbbbbbbbbbbbbbb##
@@ -313,7 +318,7 @@ ROOM G [11]
   ####bbbbbbbbbbbb####
   ddd#bbbbbbbbbbbb#eee
   ddd#bbbbbbbbbbbb#eee
-  ddd#bb*bbbbbbbbb#eee
+  dd*#bbbbbbbbbbbb#eee
   ddd#bbbbbbbbbbbb#eee
   ####################
   ####################
@@ -684,7 +689,7 @@ ROOM y [0] - inside the yellow castle (trophy goes here)
 
 4. THE LABYRINTH BETWEEN R AND N
 
-# = wall, blank = where players can walk, : = floor that nobody reaches.
+# = wall, blank = where players can walk, : = floor that nobody reaches, * = the trophy.
 The four screens join side by side as drawn. The marks at the two ends:
 
   >  f joins the left side of R
@@ -718,7 +723,7 @@ It is an invisible maze: the player sees only 3 blocks around.
   17   ##  ########  ######   ####  ########  ####   ########    ########   #  ##############  #
   18   #   ##   #    ##   #   #     #:::#     #                                #            #  #
   19   #   ##   #    ##   #   #     #:::#     #                                #            #  #
-  20   #   ##   #    ##   #   #     #:::#     #                                #            #  #
+  20   #   ##*  #    ##   #   #    *#:::#     #            *                   #  *         #  #
   21   #   ##   #    ##   #   #     #:::#     #                                #            #  #
   22   # # ## # ## # ## # #   ####  ########  ####   ########    ########   ####            ####
   23   # # ## # ## # ## # #   ####  ########  ####   ########    ########   ####            ####

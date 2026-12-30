@@ -37,5 +37,10 @@ fi
 rm -f out/adventure.rom
 "$NODE" "$MSXGL_ROOT/engine/script/js/build.js" projname=adventure target=ROM_32K
 [[ -f out/adventure.rom ]] || { echo "O build nao gerou a ROM." >&2; exit 1; }
+if [[ "${1:-}" == rom ]]; then      # so o cartucho, para as fases do editor (tools/editor)
+    python3 tools/check_map.py rom
+    cp out/adventure.rom dist/adventure.rom
+    exit
+fi
 com dos dist/ADVENT.COM
 cp out/adventure.rom dist/adventure.rom

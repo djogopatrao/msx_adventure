@@ -33,6 +33,10 @@ MAP_W, MAP_H = 20, 24       # area de jogo; as colunas 20-31 sao o painel (title
 # Mesma ordem dos FILE 1-26 do adventur.asc: o indice e (RL and 127)
 LAYOUTS = (['adv.sc1'] + ['maze%xa.sc1' % i for i in range(16)] + ['rooms/easter.sc1',
            'temple/room_13.sc1', 'temple/room_11.sc1'] + ['rooms/maze4_%d.sc1' % i for i in range(6)])
+# Telas e sprites de uma fase do editor (tools/editor/build_level.py, numa copia do jogo)
+EXTRA = os.path.join(GAME, 'level')
+if os.path.isdir(EXTRA):
+    LAYOUTS += ['level/' + n for n in sorted(os.listdir(EXTRA)) if n.endswith('.sc1')]
 ROOMS = ['ROOM0.CSV', 'ROOM1.CSV', 'ROOM2.CSV', 'ROOM3.csv']
 OBJECTS = ['OBJECTS0.CSV', 'OBJECTS1.txt', 'OBJECTS2.CSV', 'objects3.CSV']
 
@@ -323,7 +327,8 @@ def main():
         asset(name, packed)
     blob('g_TitleScreen', title_screen())
     blob('g_Tiles', bload('chars/advchr.sc1')[:0x800])
-    blob('g_Sprites', tiny_sprites('adv16tiny.spr') + (count_sprites(small_font(msxgl)) if msxgl else b''))
+    blob('g_Sprites', tiny_sprites('adv16tiny.spr') + (count_sprites(small_font(msxgl)) if msxgl else b'')
+         + (read('level/sprites.bin') if os.path.exists(os.path.join(EXTRA, 'sprites.bin')) else b''))
     for i, name in enumerate(LAYOUTS):
         c.append('// %s' % name)
         blob('g_Layout%d' % i, layout(name))

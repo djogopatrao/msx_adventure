@@ -7,9 +7,16 @@
 
 #define NEUTRAL_COUNT	16
 // Salas fora dos castelos e do que so se alcanca por dentro deles
-static const u8 g_Neutral[NEUTRAL_COUNT] = { 2, 3, 4, 9, 10, 11, 12, 13, 18, 19, 20, 21, 23, 24, 25, 26 };
+// As ultimas, so para a taca: a 8 e o labirinto entre ela e a 23
+static const u8 g_Neutral[] = { 2, 3, 4, 9, 10, 11, 12, 13, 18, 19, 20, 21, 23, 24, 25, 26, 8, 14, 15, 16, 17 };
 
-#define CUP_X_BLACK		76
+// Onde a taca nasce, nas salas em que nao e no lugar da tabela: sala, x, y
+static const u8 g_CupSpots[] =
+{
+	8, 76, 153,		12, 76, 153,	13, 76, 153,	// no corredor de quem vem do castelo preto (R, H e I do docs/map.txt)
+	9, 88, 153,		10, 112, 25,	11, 16, 153,	// E, F e G: equilibram os castelos (ver o repositorio netadventure-balancing)
+	16, 36, 153,									// na 16, o lugar da tabela e uma parede
+};
 
 #define FORM_POINTS		16
 #define PLAN_STEPS		4			// potencia de 2; as duas duracoes abaixo sao multiplas
@@ -109,19 +116,25 @@ static bool Touches(const Player* p, u8 id)
 static void Scatter(u8 id)
 {
 	Object* o = Obj(id);
-	u8 room = g_Neutral[Math_GetRandom8() & (NEUTRAL_COUNT - 1)], x = g_StartX[id];
+	u8 room = g_Neutral[Math_GetRandom8() & (NEUTRAL_COUNT - 1)], x = g_StartX[id], y = g_StartY[id];
 	if (id == OBJ_CUP)
 	{
-		// So a taca tambem aparece na 8, com a mesma chance das outras salas: 1 em 17
-		if (Math_GetRandom8() < 15)
-			room = 8;
-		// Nestas, fica no corredor de quem vem do castelo preto (12 e 13: H e I do docs/map.txt)
-		if (room == 8 || (u8)(room - 12) < 2)
-			x = CUP_X_BLACK;
+		// Todas as salas fora dos castelos, com a mesma chance
+		u8 i;
+		do
+			i = Math_GetRandom8() & 31;
+		while (i >= sizeof(g_Neutral));
+		room = g_Neutral[i];
+		for (i = 0; i < sizeof(g_CupSpots); i += 3)
+			if (g_CupSpots[i] == room)
+			{
+				x = g_CupSpots[i + 1];
+				y = g_CupSpots[i + 2];
+			}
 	}
 	o->room = room;
 	o->x = x;
-	o->y = g_StartY[id];
+	o->y = y;
 }
 
 static void Drop(Player* p)

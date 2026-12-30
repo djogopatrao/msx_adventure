@@ -383,6 +383,7 @@ def quiet(net):
     for o in range(11):
         h.setobj(o, 17 if o == CUP else 26 if o < 7 else 25, 20 + 12 * o, 20, -1 if 7 <= o < 10 else -30000 if o == BAT else None)
     h.write(SYM['_g_BatHeld'], [255])            # ele pode ja ter pego algo
+    h.write(SYM['_g_Idle'], [0, 0])              # senao ele vem buscar a taca ou o ima no meio de um teste
     h.write(SYM['_g_DragonTimer'], struct.pack('<3H', 60000, 60000, 60000))
     if h.i != net.args.host:        # sorteio: a maquina i nao e o jogador i
         return net.run(12)
@@ -511,7 +512,7 @@ def t_taca(net):
     check('mensagem da taca', said(net, 'BIA GOT THE TROPHY'), b.panel())
     b.put(27, 76, 150); net.run(15)
     check('ponto por levar ao castelo', soon(net, lambda: all(x.player(1)['cup'] == old + 1 for x in net.m)), h.player(1))
-    check('a taca volta para uma sala neutra', h.obj(CUP)['room'] in (2, 3, 4, 8, 9, 10, 11, 12, 13, 18, 19, 20, 21, 23, 24, 25, 26), h.obj(CUP))
+    check('a taca volta para uma sala neutra', h.obj(CUP)['room'] in (2, 3, 4, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 23, 24, 25, 26), h.obj(CUP))
     check('e sai das maos', h.player(1)['held'] == -1)
     quiet(net)
 
@@ -978,6 +979,7 @@ def t_carona(net):
         net.run(6)
     for attr, name in ((0, 'vivo'), (-1, 'morto')):
         h.write(SYM['_g_DragonTimer'], struct.pack('<H', 0 if attr == 0 else 60000)); h.setobj(DRAGON, 18, 100, 80, attr)
+        h.setobj(3, 7, 20, 20)      # a espada do chao mata o dragao, se o morcego passar com ele por ela
         grab(18)
         ok, places = [], set()
         for _ in range(40):
@@ -1178,9 +1180,9 @@ def s_dono(net):
 
 
 def s_lugares(net):
-    """Onde a taca nasce: so nela a sala 8 conta, e nas salas do lado preto ela fica no corredor de la."""
+    """Onde a taca nasce: so para ela contam a sala 8 e o labirinto (14 a 17), e algumas salas tem lugar proprio (g_CupSpots)."""
     h, spots = net.m[0], {}
-    h.setobj(MAGNET, 17, 20, 20)    # em outra sala, para nao puxar a taca
+    h.setobj(MAGNET, 7, 20, 20)     # numa sala onde ela nao nasce, para nao puxar a taca
     for _ in range(80):
         n = h.player(0)['cup']
         for _ in range(10):         # a escrita pode cair no meio de um passo do dono
@@ -1190,9 +1192,9 @@ def s_lugares(net):
         net.run(4)                  # o ponto e contado antes de a taca mudar de lugar, no mesmo passo
         o = h.obj(CUP)
         spots.setdefault(o['room'], set()).add((o['x'], o['y']))
-    neutral = {2, 3, 4, 8, 9, 10, 11, 12, 13, 18, 19, 20, 21, 23, 24, 25, 26}
-    check('salas da taca (%d de 17)' % len(spots), len(spots) > 12 and set(spots) <= neutral, spots)
-    check('e o lugar em cada uma', all(v == {(76 if k in (8, 12, 13) else 51, 153)} for k, v in spots.items()), spots)
+    neutral = {2, 3, 4, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 23, 24, 25, 26}
+    check('salas da taca (%d de 21)' % len(spots), len(spots) > 15 and set(spots) <= neutral, spots)
+    check('e o lugar em cada uma', all(v == {{8: (76, 153), 12: (76, 153), 13: (76, 153), 9: (88, 153), 10: (112, 25), 11: (16, 153), 16: (36, 153)}.get(k, (51, 153))} for k, v in spots.items()), spots)
 
 
 def s_sorteio(net):

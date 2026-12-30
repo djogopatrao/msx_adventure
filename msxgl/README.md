@@ -57,7 +57,8 @@ criada recebe dois robôs (`bots.c`), para treinar.
   vazia; há uma sala nova (8, a R do `docs/map.txt`) entre a frente do castelo preto e a 13; e o labirinto que ficava atrás
   do castelo preto liga a 8 à 23 (N), perto do branco. Os lados dele levam a salas diferentes conforme a altura
   (`Room_Next`), e `PatchMap` abre e fecha as passagens (`room.c`). O jogo de um jogador não muda.
-- Taça no próprio castelo: 1 ponto, e ela reaparece numa sala neutra. Só ela pode aparecer também na R. O placar mostra taças (TR),
+- Taça no próprio castelo: 1 ponto, e ela reaparece numa sala neutra. Todas as 21 salas fora dos castelos têm a
+  mesma chance; só a taça pode aparecer na R e no labirinto (c, d, e, f). O placar mostra taças (TR),
   medalhas (M), jogadores (KI) e dragões mortos (DR), que desempatam nessa ordem.
 - Há quatro medalhas por partida, cada uma só para o primeiro que a conseguir: FREE RIDE, passear na barriga de um dragão levado
   pelo morcego; OUTSOURCED, o morcego levar a taça ao seu castelo; MAGNET, levar para casa a taça que puxou com o ímã, se
@@ -127,6 +128,24 @@ github.com/ducasp/MSX-Development), que não vai para o git.
 Teste: `tests/rede_pc.py --test robos|dono|versao [--machine msx1|msx2|msx2p|tr] [--as-msx]`. O `versao` precisa de robôs de
 outra versão: `ADV_PC_FLAGS=-DPARTY_VERSION=99 ADV_PC_OUT=out/pc/advbots_other pc/build.sh`.
 
+## Editor de fases
+
+Abra `tools/editor/index.html` no navegador (não precisa de servidor). À esquerda fica o mapa: arraste as salas, dê dois
+cliques num lugar vazio para criar uma, clique no `+` entre duas vizinhas para uni-las (`=` as separa) ou arraste a bolinha
+de um lado até outra sala, mesmo longe. No meio fica a sala: paredes, cor, labirinto invisível, castelo e, para cada lado, a
+sala a que ele leva. À direita ficam as conferências e os objetos: escolha um, clique na sala para pô-lo e mude a cor;
+`New item…` desenha um item novo, que toma o lugar de um dos itens do jogo e funciona como ele.
+
+O editor confere bloco a bloco se cada abertura encontra outra na sala vizinha; clique no aviso para ver onde está o erro.
+`New from…` começa de um mapa que já existe. O que os limites do jogo fixam: a partida começa na sala 1, a taça ganha na
+sala 0, são até 32 salas e três castelos (um por chave).
+
+    tools/editor/build_level.py fase.json   # out/levels/NOME/adventure.rom; a fase entra no lugar do jogo 1
+    tests/editor.py                         # desenha uma fase, compila e joga até ganhar
+    tools/editor/make_data.py               # refaz o data.js, se os mapas ou desenhos do jogo mudarem
+
+Só no cartucho e para um jogador: o `.COM` já está no tamanho máximo. A compilação é feita numa cópia; o jogo não muda.
+
 ## Arquivos
 
 - `adventure.c`: entrada, jogador, portas, portais e troca de fase
@@ -173,6 +192,14 @@ do MSXgl (`tools/nettest`). `perfil` mostra onde o dono da sala gasta o tempo.
 - Modo V9968, com mais sprites por linha.
 - Objetos dentro de paredes. A taça e o ímã o morcego tira de lá depois de um minuto; as chaves, a espada e
   a ponte ainda podem ficar presas.
+- Ponte da G para a D: posta na parte de baixo da G, passaria para a D. As saídas já se ligam nos dados (G ao sul,
+  D ao norte), mas há parede dos dois lados: falta garantir a chegada na D. Encurtaria muito o caminho do castelo preto ao sul.
+- Taça em lugares onde só se chega com o ímã ou a ponte, para que sejam mais usados. O morcego hoje a tira de lá depois
+  de um minuto, e os robôs não sabem usar a ponte para isso.
+- Ponto invisível: aparece às vezes, com aviso no painel ou um ícone. Quem o pega fica invencível por um tempo e
+  mata jogadores e dragões só de passar por eles. Pode aparecer para ajudar quem está em último.
+- Quatro jogadores, com um castelo novo.
+- Modo de equipes, com jogadores agindo em conjunto.
 
 ## Diferenças para o original
 
