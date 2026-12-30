@@ -3,6 +3,9 @@
 // O robo so aperta as setas e o botao; quem anda e o codigo do jogo. A cada poucos passos ele
 // calcula o caminho mais barato ate cada ponto do mapa (Dijkstra sobre todas as salas), em que
 // chegar perto de dragoes ou da espada de outro custa caro, e escolhe para onde ir.
+//
+// Ele so sabe o que uma pessoa saberia: o que esta na sua sala, onde viu cada objeto pela ultima vez
+// e o que dizem as mensagens (ver Look). O mapa e as portas, que todos conhecem, ele tem desde o inicio.
 #include <stdio.h>
 #include <stdlib.h>
 #include "netgame.h"
@@ -33,16 +36,21 @@ static int g_Wander = -1, g_Think, g_Stuck, g_Last, g_Pause, g_Random, g_RandomD
 static int g_Goal;
 static int g_CarrierHome;			// passos que faltam para quem leva a taca
 
+// O que o robo sabe do mundo: os outros jogadores, os dragoes e o morcego, so se estao na sala dele
+static Object k_Objects[NUM_OBJECTS];
+static Player k_Players[MAX_PLAYERS];	// held vale tambem para quem saiu de vista: quem leva o que
+static u8 k_DragonView[NUM_DRAGONS];
+
 static int Me() { return Link_GetSlot(); }
-static int Castle(int s) { return g_Objects[OBJ_DOOR + s].room; }
-static int Inside(int s) { return (u8)g_Objects[OBJ_DOOR + s].attr; }
-static bool Active(int s) { return (g_Players[s].flags & (PF_PRESENT | PF_ALIVE)) == (PF_PRESENT | PF_ALIVE); }
-static bool Alive(int d) { return g_DragonView[d] < DV_DEAD; }
+static int Castle(int s) { return k_Objects[OBJ_DOOR + s].room; }
+static int Inside(int s) { return (u8)k_Objects[OBJ_DOOR + s].attr; }
+static bool Active(int s) { return (k_Players[s].flags & (PF_PRESENT | PF_ALIVE)) == (PF_PRESENT | PF_ALIVE); }
+static bool Alive(int d) { return k_DragonView[d] < DV_DEAD; }
 
 static int Holder(int id)
 {
 	int s = 0;
-	while (s < MAX_PLAYERS && g_Players[s].held != id)
+	while (s < MAX_PLAYERS && k_Players[s].held != id)
 		++s;
 	return s;
 }
@@ -71,7 +79,7 @@ static u8 Doors()
 {
 	u8 doors = 0;
 	for (int s = 0; s < MAX_PLAYERS; ++s)
-		doors |= ((g_Objects[OBJ_DOOR + s].attr & DOOR_OPEN) != 0) << s;
+		doors |= ((k_Objects[OBJ_DOOR + s].attr & DOOR_OPEN) != 0) << s;
 	return doors;
 }
 
@@ -98,7 +106,7 @@ static bool Blocked(int r, int x, int y)
 
 static bool InBridge(const Pos* p)
 {
-	const Object* o = &g_Objects[OBJ_BRIDGE];
+	const Object* o = &k_Objects[OBJ_BRIDGE];
 	return o->room == p->room && p->x + 4 > o->x && p->x <= o->x + 40 && p->y + 8 > o->y && p->y < o->y + 48;
 }
 
@@ -146,7 +154,7 @@ static bool Step(int slot, Pos* p, int dir)
 		return FALSE;
 	for (int s = 0; s < MAX_PLAYERS; ++s)		// os outros barram, mas da para se afastar
 	{
-		const Player* q = &g_Players[s];
+		const Player* q = &k_Players[s];
 		if (s == slot || !Active(s) || q->room != r)
 			continue;
 		int ax = abs(x - q->x), ay = abs(y - q->y);
@@ -155,8 +163,8 @@ static bool Step(int slot, Pos* p, int dir)
 	}
 	for (int d = 0; d < NUM_DRAGONS; ++d)		// e os dragoes mortos, e as bocas abertas
 	{
-		const Object* o = &g_Objects[OBJ_DRAGON + d];
-		if (o->room != r || (Alive(d) && g_DragonView[d] != DV_BITE))
+		const Object* o = &k_Objects[OBJ_DRAGON + d];
+		if (o->room != r || (Alive(d) && k_DragonView[d] != DV_BITE))
 			continue;
 		int cx = o->x + 2, cy = o->y + (Alive(d) ? 2 : DEAD_Y), h = Alive(d) ? MOUTH_H : DEAD_H;
 		int ax = abs(x - cx), ay = abs(y - cy);
@@ -170,10 +178,10 @@ static bool Step(int slot, Pos* p, int dir)
 		p->room = room->south;
 		p->y -= 184;
 		const Room* next = &g_Rooms[p->room];
-		if (next->layout == LAYOUT_CASTLE && (u8)g_Objects[ROOM_DOOR(next)].attr == r)
+		if (next->layout == LAYOUT_CASTLE && (u8)k_Objects[ROOM_DOOR(next)].attr == r)
 		{
 			p->x = 78;
-			p->y = (g_Objects[ROOM_DOOR(next)].attr & DOOR_OPEN) ? 120 : 144;
+			p->y = (k_Objects[ROOM_DOOR(next)].attr & DOOR_OPEN) ? 120 : 144;
 		}
 	}
 	else if (y < 0)
@@ -196,7 +204,7 @@ static bool Step(int slot, Pos* p, int dir)
 
 	for (int s = 0; s < MAX_PLAYERS; ++s)
 	{
-		const Object* door = &g_Objects[OBJ_DOOR + s];
+		const Object* door = &k_Objects[OBJ_DOOR + s];
 		if (door->room != r)
 			continue;
 		bool enter = (door->attr & DOOR_OPEN) ? Overlaps(p->x, p->y, 4, 8, door->x, door->y, door->w, door->h)
@@ -208,12 +216,143 @@ static bool Step(int slot, Pos* p, int dir)
 }
 
 //-----------------------------------------------------------------------------
+// O que se sabe
+
+#define BELIEF_TIME		60			// segundos em que ainda acha que alguem leva algo, sem o ver
+
+static int g_Now;					// passos
+static int g_SeenAt[NUM_ROOMS];		// quando viu cada sala
+static int g_CupLost;				// desde quando nao sabe da taca
+static int g_Sweep;					// vezes que ja procurou em todas as salas
+static int g_HeldAt[MAX_PLAYERS];	// quando soube do que cada um leva
+// Ao sair de uma sala o robo esquece o dragao que o fez sair, e voltaria sem fim. Mas lembra de quantas
+// vezes ja entrou nela sem que nada mudasse: a cada vez, tem menos medo.
+static int g_Entries[NUM_ROOMS];
+#define PATIENCE			2			// entradas com todo o medo
+
+static void LoseCup()
+{
+	k_Objects[OBJ_CUP].room = NONE;
+	g_CupLost = g_Now;
+	g_Sweep = 0;
+}
+
+// s nao leva mais nada, ou nao se sabe
+static void Unburden(int s)
+{
+	if (k_Players[s].held == OBJ_CUP && k_Objects[OBJ_CUP].room < 0)
+		LoseCup();
+	k_Players[s].held = NONE;
+}
+
+// De uma sala se ve por onde algo saiu, e portanto para onde foi
+static bool Leads(int from, int to)
+{
+	for (int s = 0; s < MAX_PLAYERS; ++s)
+		if ((Castle(s) == from && Inside(s) == to) || (Castle(s) == to && Inside(s) == from))
+			return TRUE;
+	for (int dir = 0; dir < 4; ++dir)
+		if (to != from && World_OtherExit(from, dir) == to)
+			return TRUE;
+	return (from == 15 && to == 17) || (from == 17 && to == 15);		// ver Room_Next
+}
+
+// Uma vez por passo: olha a sala e atualiza a memoria
+static void Look()
+{
+	int me = Me(), room = g_PlayerRoom;
+	static int lastRoom;
+	++g_Now;
+	for (int s = 0; s < MAX_PLAYERS; ++s)
+	{
+		k_Objects[OBJ_DOOR + s] = g_Objects[OBJ_DOOR + s];		// as mensagens contam quais abriram
+		const Player* p = &g_Players[s];
+		if (s == me || (p->room == room && (p->flags & (PF_ALIVE | PF_EATEN))))
+		{
+			k_Players[s] = *p;
+			g_HeldAt[s] = g_Now;
+			continue;
+		}
+		k_Players[s].flags = 0;
+		if (k_Players[s].held != NONE && g_Now - g_HeldAt[s] > BELIEF_TIME * g_StepsPerSecond)
+			Unburden(s);
+	}
+	for (int id = 0; id <= OBJ_BAT; ++id)
+	{
+		Object* k = &k_Objects[id];
+		const Object* o = &g_Objects[id];
+		bool here = (o->room == room || k_Players[me].held == id);
+		if (here)
+		{
+			*k = *o;
+			k->room = room;
+			for (int s = 0; s < MAX_PLAYERS; ++s)		// esta a vista: quem saiu nao o leva
+				if (k_Players[s].held == id && !k_Players[s].flags)
+					k_Players[s].held = NONE;
+		}
+		else if (IS_DRAGON(id) || id == OBJ_BAT)
+			k->room = NONE;
+		else if (k->room == room)
+		{
+			// Estava aqui. Se saiu agora, viu por onde; se nao, so sabe que nao esta mais
+			if (room == lastRoom && o->room >= 0 && Leads(room, o->room))
+				*k = *o;
+			else if (id == OBJ_CUP)
+				LoseCup();
+			else
+				k->room = NONE;
+		}
+		if (IS_DRAGON(id))
+			k_DragonView[id - OBJ_DRAGON] = g_DragonView[id - OBJ_DRAGON];
+	}
+	g_SeenAt[room] = g_Now;
+	static int lastHeld, lastCup, lastFlags;
+	int alive = k_Players[me].flags & PF_ALIVE;
+	if (k_Players[me].held != lastHeld || k_Objects[OBJ_CUP].room != lastCup || alive != lastFlags)
+		memset(g_Entries, 0, sizeof(g_Entries));
+	lastHeld = k_Players[me].held;
+	lastCup = k_Objects[OBJ_CUP].room;
+	lastFlags = alive;
+	if (room != lastRoom)
+		++g_Entries[room];
+	lastRoom = room;
+}
+
+// O que as mensagens contam a todos
+static void Hear(u8 event, u8 a)
+{
+	int me = Me();
+	if (event == EV_GOT_CUP)
+	{
+		for (int s = 0; s < MAX_PLAYERS; ++s)
+			if (k_Players[s].held == OBJ_CUP)
+				k_Players[s].held = NONE;
+		k_Players[a].held = OBJ_CUP;
+		g_HeldAt[a] = g_Now;
+		if (a != me)
+			LoseCup();				// se esta a vista, o proximo Look a acha de novo
+	}
+	else if (event == EV_SCORED)
+	{
+		for (int s = 0; s < MAX_PLAYERS; ++s)
+			if (k_Players[s].held == OBJ_CUP)
+				k_Players[s].held = NONE;
+		LoseCup();
+	}
+	else if (event == EV_KILLED || event == EV_EATEN || event == EV_LOST || event == EV_LEFT)
+		Unburden(a);				// caiu onde ele estava
+}
+
+//-----------------------------------------------------------------------------
 // Perigos
 
 static int g_Avoid[NUM_ROOMS][24][20];		// custo a mais por pixel / 8
 
 static void Danger(int room, int x, int y, int near, int cost)
 {
+	int tired = g_Entries[g_PlayerRoom] - PATIENCE;
+	if (tired > 0)
+		cost >>= (tired > 6) ? 6 : tired;
 	if (room < 0 || room >= NUM_ROOMS)
 		return;
 	for (int ty = 0; ty < 24; ++ty)
@@ -233,8 +372,8 @@ static void FindDangers(int slot, const Load* load)
 	bool armed = (load->held == OBJ_SWORD);
 	for (int d = 0; d < NUM_DRAGONS; ++d)
 	{
-		const Object* o = &g_Objects[OBJ_DRAGON + d];
-		if (!Alive(d) || g_DragonView[d] == DV_FULL)
+		const Object* o = &k_Objects[OBJ_DRAGON + d];
+		if (!Alive(d) || k_DragonView[d] == DV_FULL)
 			continue;
 		Danger(o->room, o->x + 4, o->y + 20, armed ? 24 : 72, armed ? 8 : 40);
 		if (!armed)
@@ -243,12 +382,12 @@ static void FindDangers(int slot, const Load* load)
 	int sword = Holder(OBJ_SWORD);
 	if (sword != MAX_PLAYERS && sword != slot)
 	{
-		Danger(g_Objects[OBJ_SWORD].room, g_Objects[OBJ_SWORD].x + 4, g_Objects[OBJ_SWORD].y + 4, 64, 60);
-		Danger(g_Objects[OBJ_SWORD].room, 80, 92, 200, 4);
+		Danger(k_Objects[OBJ_SWORD].room, k_Objects[OBJ_SWORD].x + 4, k_Objects[OBJ_SWORD].y + 4, 64, 60);
+		Danger(k_Objects[OBJ_SWORD].room, 80, 92, 200, 4);
 	}
 	int magnet = Holder(OBJ_MAGNET);
 	if (magnet != MAX_PLAYERS && magnet != slot && load->held != NONE)
-		Danger(g_Objects[OBJ_MAGNET].room, g_Objects[OBJ_MAGNET].x, g_Objects[OBJ_MAGNET].y, 72, 40);
+		Danger(k_Objects[OBJ_MAGNET].room, k_Objects[OBJ_MAGNET].x, k_Objects[OBJ_MAGNET].y, 72, 40);
 }
 
 // Encostar em outro objeto larga o que se carrega
@@ -258,7 +397,7 @@ static int Clutter(const Pos* p, const Load* load)
 		return 0;
 	for (int id = 0; id <= OBJ_BAT; ++id)
 	{
-		const Object* o = &g_Objects[id];
+		const Object* o = &k_Objects[id];
 		if (IS_DRAGON(id) || id == load->held || o->room != p->room || Holder(id) != MAX_PLAYERS)
 			continue;
 		int margin = (id == OBJ_BAT) ? 16 : 2;
@@ -299,17 +438,17 @@ static void Check(int slot, const Load* load, const Pos* p, int node, int cost)
 		Reach(GOAL_HOME, node, cost);
 	for (int id = 0; id <= OBJ_BAT; ++id)
 	{
-		const Object* o = &g_Objects[id];
+		const Object* o = &k_Objects[id];
 		if (o->room == p->room && !IS_DRAGON(id) && Overlaps(p->x, p->y, 4, 8, o->x, o->y, o->w, o->h))
 			Reach(id, node, cost);
 	}
 	int target = Holder(OBJ_CUP);
 	if (target != MAX_PLAYERS && p->room == Castle(target) && abs(p->x - 76) < 12 && p->y > 132 && p->y < 156)
 		Reach(GOAL_GATE, node, cost);
-	const Object* sword = &g_Objects[OBJ_SWORD];
+	const Object* sword = &k_Objects[OBJ_SWORD];
 	for (int s = 0; s < MAX_PLAYERS; ++s)
 	{
-		const Player* q = &g_Players[s];
+		const Player* q = &k_Players[s];
 		if (s == slot || !Active(s) || q->room != p->room)
 			continue;
 		if (load->held == OBJ_SWORD && Overlaps(q->x, q->y, 4, 8, p->x + load->dx, p->y + load->dy, sword->w, sword->h))
@@ -320,7 +459,7 @@ static void Check(int slot, const Load* load, const Pos* p, int node, int cost)
 	if (load->held == OBJ_SWORD)
 		for (int d = 0; d < NUM_DRAGONS; ++d)
 		{
-			const Object* o = &g_Objects[OBJ_DRAGON + d];
+			const Object* o = &k_Objects[OBJ_DRAGON + d];
 			if (Alive(d) && o->room == p->room
 				&& Overlaps(p->x + load->dx, p->y + load->dy, sword->w, sword->h, o->x, o->y, o->w, o->h))
 				Reach(GOAL_SLAY + d, node, cost);
@@ -415,12 +554,12 @@ static bool Go(int goal)
 
 static Load LoadOf(int s)
 {
-	const Player* p = &g_Players[s];
+	const Player* p = &k_Players[s];
 	Load load = { 0, 0, p->held };
 	if (p->held != NONE)
 	{
-		load.dx = g_Objects[p->held].x - (s == Me() ? g_PlayerX : p->x);
-		load.dy = g_Objects[p->held].y - (s == Me() ? g_PlayerY : p->y);
+		load.dx = k_Objects[p->held].x - (s == Me() ? g_PlayerX : p->x);
+		load.dy = k_Objects[p->held].y - (s == Me() ? g_PlayerY : p->y);
 	}
 	return load;
 }
@@ -437,6 +576,38 @@ static bool Roam()
 	return FALSE;
 }
 
+// Nao sabe onde esta a taca: visita as salas em que ela pode estar e que nao viu desde que ela sumiu
+static bool Search()
+{
+	static const u8 neutral[] = { 2, 3, 4, 8, 9, 10, 11, 12, 13, 18, 19, 20, 21, 23, 24, 25, 26 };	// como em Scatter
+	for (int tries = 0; tries < 2; ++tries)
+	{
+		int best = -1, bestCost = FAR;
+		for (int i = 0; i < (g_Sweep ? NUM_ROOMS : (int)sizeof(neutral)); ++i)	// depois, em qualquer uma: pode ter caido
+		{
+			int r = g_Sweep ? i : neutral[i];
+			if (g_SeenAt[r] >= g_CupLost || r == g_PlayerRoom || g_GoalCost[GOAL_ROOM + r] >= FAR)
+				continue;
+			int cost = g_GoalCost[GOAL_ROOM + r] + rand() % 60;		// para dois robos nao andarem juntos
+			if (r == g_Wander)
+				cost -= 60;
+			if (cost < bestCost)
+			{
+				bestCost = cost;
+				best = r;
+			}
+		}
+		if (best >= 0)
+		{
+			g_Wander = best;
+			return Go(GOAL_ROOM + best);
+		}
+		g_CupLost = g_Now;			// viu todas: comeca de novo
+		++g_Sweep;
+	}
+	return Roam();
+}
+
 static bool Chase(int carrier)
 {
 	Load load = LoadOf(Me());
@@ -444,7 +615,7 @@ static bool Chase(int carrier)
 	if (load.held == OBJ_SWORD)
 	{
 		// Quem chega antes ao portao espera la; ate ver o outro
-		if (g_Players[carrier].room != g_PlayerRoom && cost[GOAL_GATE] < g_CarrierHome && Go(GOAL_GATE))
+		if (k_Players[carrier].room != g_PlayerRoom && cost[GOAL_GATE] < g_CarrierHome && Go(GOAL_GATE))
 			return TRUE;
 		return Go(GOAL_KILL + carrier);
 	}
@@ -474,7 +645,7 @@ static void Decide()
 		{
 			if (s == me || !Active(s) || (carrier != MAX_PLAYERS && carrier != s))
 				continue;
-			const Player* p = &g_Players[s];
+			const Player* p = &k_Players[s];
 			Load other = LoadOf(s);
 			if (p->x < -8 || p->x >= 168 || p->y < -8 || p->y >= 200)
 				continue;
@@ -505,7 +676,7 @@ static void Decide()
 			if (cost[GOAL_SLAY + d] < limit && Go(GOAL_SLAY + d))
 				return;
 		for (int s = 0; s < MAX_PLAYERS; ++s)
-			if (cost[GOAL_KILL + s] < limit * 2 && !(g_Players[s].flags & PF_PROTECT) && Go(GOAL_KILL + s))
+			if (cost[GOAL_KILL + s] < limit * 2 && !(k_Players[s].flags & PF_PROTECT) && Go(GOAL_KILL + s))
 				return;
 	}
 	if (carrier != MAX_PLAYERS)
@@ -528,16 +699,21 @@ static void Decide()
 		Go(OBJ_CUP);
 		return;
 	}
+	if (k_Objects[OBJ_CUP].room < 0)
+	{
+		Search();
+		return;
+	}
 	// Dentro de uma parede: o ima tira de la
 	if (load.held == OBJ_MAGNET)
 	{
-		int room = g_Objects[OBJ_CUP].room;
+		int room = k_Objects[OBJ_CUP].room;
 		if (room >= 0 && room < NUM_ROOMS && g_PlayerRoom != room && Go(GOAL_ROOM + room))
 			return;
 	}
 	else if (Holder(OBJ_MAGNET) == MAX_PLAYERS && Go(OBJ_MAGNET))
 		return;
-	Roam();
+	Search();
 }
 
 //-----------------------------------------------------------------------------
@@ -547,12 +723,20 @@ void Brain_Start()
 	g_Doors = 0xFF;					// o mapa e lido na primeira decisao
 	g_Wander = g_Goal = -1;
 	g_PathSize = g_PathPos = g_Think = g_Stuck = g_Random = 0;
+	for (int id = 0; id < NUM_OBJECTS; ++id)
+		k_Objects[id].room = NONE;
+	for (int s = 0; s < MAX_PLAYERS; ++s)
+		k_Players[s] = (Player){ .held = NONE };
+	g_Now = 1;
+	memset(g_SeenAt, 0, sizeof(g_SeenAt));
+	LoseCup();
 	Pc_Say(g_Pc.level == 1 ? "HI! GO EASY ON ME" : g_Pc.level == 2 ? "HI FROM THE PC" : "THAT CUP IS MINE");
 }
 
 void Brain_OnEvent(u8 event, u8 a, u8 b)
 {
 	int me = Me();
+	Hear(event, a);
 	if (event == EV_KILLED && b == me && rand() % 3 == 0)
 		Pc_Say("GOTCHA!");
 	else if (event == EV_KILLED && a == me && rand() % 3 == 0)
@@ -578,6 +762,7 @@ static u8 Keys(int dir)
 u8 Brain_Keys()
 {
 	static const int think[4] = { 0, 24, 10, 4 }, pause[4] = { 0, 30, 8, 0 };
+	Look();
 	if (!Active(Me()) || g_MatchOver)
 	{
 		g_PathSize = 0;

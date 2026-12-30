@@ -136,6 +136,7 @@ void Panel_AddEvent(u8 event, u8 a, u8 b)
 	{
 		"\1 KILLED BY \2", "\1 EATEN BY \3 DRAGON", "\1 GOT THE TROPHY", "\1 SCORES!", "\1 KILLED \3 DRAGON",
 		"\1 LOST ITEM TO \2", "\1 OPENED \2'S GATE", "\3 DRAGON RESPAWNED", "\1 LEFT", "\1 IS BACK", "DRAGONS HUNT TOGETHER",
+		"\1 TAKES A FREE RIDE!",
 	};
 	char line[100];
 	int n = 0;

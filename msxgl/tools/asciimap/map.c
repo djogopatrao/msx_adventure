@@ -32,6 +32,7 @@ int main()
 {
 	g_NetGame = TRUE;				// o mapa da rede
 	World_Start(5);
+	memcpy(k_Objects, g_Objects, sizeof(k_Objects));
 	g_PlayerRoom = 1;
 	ReadMap();
 	g_Pc.level = 1;					// sem contar perigos
@@ -43,6 +44,8 @@ int main()
 	}
 	for (int i = 0; i < NUM_MOVING; ++i)
 		g_Objects[i].room = NONE;
+	memcpy(k_Objects, g_Objects, sizeof(k_Objects));		// aqui o robo sabe tudo
+	memcpy(k_Players, g_Players, sizeof(k_Players));
 	FILE* f = fopen("tiles.bin", "wb");
 	fwrite(g_RoomTiles, 1, sizeof(g_RoomTiles), f);
 	fclose(f);

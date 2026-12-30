@@ -5,12 +5,26 @@
 #include <time.h>
 void World_Start(u8 minutes);
 static void Bin(const char* f, const void* p, size_t n) { FILE* o = fopen(f, "wb"); fwrite(p, 1, n, o); fclose(o); }
+// O robo ja viu todos os objetos nos lugares em que estao, e soube pela mensagem quem pegou a taca.
+// Os jogadores, os dragoes e o morcego, so ve se estiverem na sala dele.
+static void Remember()
+{
+	Brain_Start();
+	memcpy(k_Objects, g_Objects, sizeof(k_Objects));
+	for (int s = 0; s < MAX_PLAYERS; ++s)
+		if (g_Players[s].flags && g_Players[s].held == OBJ_CUP && g_Players[s].room != g_PlayerRoom)
+			Hear(EV_GOT_CUP, s);
+	Look();
+}
+
 int main()
 {
 	char line[200], a[100]; int v[8];
 	srand(3);
 	g_NetGame = TRUE;
 	World_Start(5);
+	g_StepsPerSecond = 20;
+	memcpy(k_Objects, g_Objects, sizeof(k_Objects));
 	g_PlayerRoom = 1;
 	ReadMap();
 	g_Pc.level = 2;
@@ -28,7 +42,7 @@ int main()
 		else if (sscanf(line, "level %d", v) == 1) g_Pc.level = v[0];
 		else if (sscanf(line, "decide %s", a) == 1)
 		{
-			g_Goal = -1; g_Wander = -1; g_Doors = Doors(); ReadMap();
+			Remember(); g_Doors = Doors(); ReadMap();
 			clock_t t0 = clock(); Decide(); fprintf(stderr, "%.0f ms\n", (clock() - t0) * 1000. / CLOCKS_PER_SEC);
 			char f[160];
 			snprintf(f, 160, "%s.cost", a); Bin(f, g_Cost, sizeof g_Cost);

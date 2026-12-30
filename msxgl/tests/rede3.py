@@ -382,6 +382,7 @@ def quiet(net):
     h = net.m[0]
     for o in range(11):
         h.setobj(o, 17 if o == CUP else 26 if o < 7 else 25, 20 + 12 * o, 20, -1 if 7 <= o < 10 else -30000 if o == BAT else None)
+    h.write(SYM['_g_BatHeld'], [255])            # ele pode ja ter pego algo
     h.write(SYM['_g_DragonTimer'], struct.pack('<3H', 60000, 60000, 60000))
     if h.i != net.args.host:        # sorteio: a maquina i nao e o jogador i
         return net.run(12)
@@ -677,7 +678,6 @@ def t_cores(net):
     m.put(2, 76, 90); net.run(12)
     names, tiles = bytes.fromhex(m.tcl('vr 0x1800 768')), bytes.fromhex(m.tcl('vr 0x2000 2048'))
     check('as cores ficam ao trocar de sala', colors(y1)[:7] == [10] * 7 and colors(y2)[:2] == [15] * 2, (colors(y1), colors(y2)))
-    shot(net, 'cores')
     quiet(net)
 
 
@@ -961,6 +961,71 @@ def t_barriga(net):
     quiet(net)
 
 
+def t_carona(net):
+    """O morcego leva o dragao; se ha alguem na barriga, vai junto, e todos sabem, uma vez so."""
+    h, b = net.m[0], net.m[1]
+    held = lambda: struct.unpack('b', h.read(SYM['_g_BatHeld'], 1))[0]
+    def together():
+        for _ in range(4):          # a leitura pode cair no meio de um passo
+            o, bat = h.obj(DRAGON), h.obj(BAT)
+            if (o['room'], o['x'], o['y']) == (bat['room'], bat['x'] + bat['w'] + 4, bat['y']):
+                return True
+            net.run(1)
+        return False
+    def grab(room):
+        h.setobj(BAT, room, 40, 60, -1)
+        net.until('morcego pega o dragao', lambda: held() == DRAGON, 300)
+        net.run(6)
+    for attr, name in ((0, 'vivo'), (-1, 'morto')):
+        h.write(SYM['_g_DragonTimer'], struct.pack('<H', 0 if attr == 0 else 60000)); h.setobj(DRAGON, 18, 100, 80, attr)
+        grab(18)
+        ok, places = [], set()
+        for _ in range(40):
+            net.run(6); ok.append(together()); places.add((h.obj(DRAGON)['room'], h.obj(DRAGON)['x'], h.obj(DRAGON)['y']))
+        check('leva o dragao %s (%d lugares)' % (name, len(places)), all(ok) and len(places) > 20 and h.obj(DRAGON)['attr'] == attr, (ok, h.obj(DRAGON)))
+        quiet(net)
+    check('sem ninguem na barriga, nada se diz', 'FREE RIDE' not in painel.log(h.panel()), h.panel())
+    # nas garras, morde quem encosta
+    h.write(SYM['_g_DragonTimer'], [0, 0]); h.setobj(DRAGON, 18, 100, 80, 0)
+    grab(18)
+    o = h.obj(DRAGON)
+    if not (10 < o['x'] < 140 and 30 < o['y'] < 140):
+        h.setobj(BAT, 18, 60, 80); net.run(6); o = h.obj(DRAGON)
+    bitten = lambda: any(m.read(SYM['_g_DragonView'], 1)[0] == 1 for m in net.m)
+    h.write(SYM['_g_Objects'] + OBJ * BAT + 7, [0, 0])      # parado
+    h.put(18, h.obj(DRAGON)['x'], h.obj(DRAGON)['y'] + 16)
+    check('nas garras, morde quem encosta', soon(net, bitten, 30), h.obj(DRAGON))
+    h.put(24, 76, 90); quiet(net)
+    # com alguem na barriga
+    h.put(2, 40, 90); b.put(24, 80, 90)
+    h.write(SYM['_g_DragonTimer'], [0, 0]); h.setobj(DRAGON, 24, 78, 88, 0)
+    net.until('comido', lambda: not h.player(1)['alive'], 200)
+    h.setobj(BAT, h.obj(DRAGON)['room'], 60, 88, -1)
+    net.until('morcego pega os dois', lambda: held() == DRAGON, 200)
+    inside, places = [], set()
+    while not h.player(1)['alive']:
+        net.run(3)
+        for m in net.m:
+            for _ in range(3):
+                o, p = m.obj(DRAGON), m.player(1)
+                fits = (p['room'], p['x'] - o['x'], p['y'] - o['y']) == (o['room'], 2, 20)
+                if fits or not p['flags'] & 16:
+                    break
+                net.run(1)
+            if p['flags'] & 16:
+                inside.append(fits)
+        if b.player(1)['flags'] & 16:
+            places.add(b.me())
+        if len(places) == 12:
+            shot(net, 'carona')
+    check('a mensagem, nos tres', said(net, 'BIA TAKES A FREE RIDE!'), h.panel())
+    check('uma vez so', all(painel.log(m.panel()).count('FREE RIDE') == 1 for m in net.m), h.panel())
+    check('os tres o veem na barriga, no ar (%d lugares)' % len(places), all(inside) and len(places) > 20, (inside, places))
+    check('renasce no castelo', soon(net, lambda: b.me()[0] == 27), b.me())
+    check('e o morcego segue com o dragao', held() == DRAGON and together(), (held(), h.obj(DRAGON), h.obj(BAT)))
+    quiet(net)
+
+
 def t_contagem(net):
     """Os ultimos 10 segundos aparecem sobre o jogo, nos tres, tambem depois de trocar de sala."""
     h, b = net.m[0], net.m[1]
@@ -1053,12 +1118,14 @@ def s_dono(net):
 def s_lugares(net):
     """Onde a taca nasce: so nela a sala 8 conta, e nas salas do lado preto ela fica no corredor de la."""
     h, spots = net.m[0], {}
+    h.setobj(MAGNET, 17, 20, 20)    # em outra sala, para nao puxar a taca
     for _ in range(80):
         n = h.player(0)['cup']
         for _ in range(10):         # a escrita pode cair no meio de um passo do dono
             h.setobj(CUP, 0, 76, 100); net.run(4)
             if h.player(0)['cup'] != n:
                 break
+        net.run(4)                  # o ponto e contado antes de a taca mudar de lugar, no mesmo passo
         o = h.obj(CUP)
         spots.setdefault(o['room'], set()).add((o['x'], o['y']))
     neutral = {2, 3, 4, 8, 9, 10, 11, 12, 13, 18, 19, 20, 21, 23, 24, 25, 26}

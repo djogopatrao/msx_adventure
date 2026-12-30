@@ -112,14 +112,17 @@ def story(n,mark):
 def m0(im,r,i):
     if r==2: sword(im,80,92)
     if r==26: cup(im,80,100)
-    if i==0: player(im,40,100)
+    if i==0: player(im,8,32)
+def m0r(im,r,i):
+    m0(im,r,i)
+    if i==0: player(im,152,100,(255,255,255))
 sheet('race_alone',story('race0',m0),.42)
-sheet('race_rival',story('race1',m0)+[('Elsewhere',(lambda im:(cup(im,80,100),player(im,80,40,(255,255,255)),im)[2])(room(26)),'')],.42)
+sheet('race_rival',story('race1',m0r),.42)
 # 6 emboscada
 def m1(im,r,i):
     if i==0: player(im,80,92); sword(im,88,92)
 R24=room(24); player(R24,76,92,(255,255,255)); cup(R24,84,92)
-sheet('ambush',[('The carrier, elsewhere',R24,'')]+[('Bot, room %d'%(i+1),im,'') for i,(t,im,_) in enumerate(story('gate',m1))],.62)
+sheet('ambush',[('The carrier (not seen)',R24,'')]+[('Bot, room %d'%(i+1),im,'') for i,(t,im,_) in enumerate(story('gate',m1))],.62)
 # 7 viagem
 def m2(im,r,i):
     if i==0: player(im,76,164)

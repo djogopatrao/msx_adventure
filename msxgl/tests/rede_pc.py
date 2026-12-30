@@ -88,7 +88,7 @@ def t_dono(s):
     m = s.m[0]
     s.bots('--host', '--bots', '2', '--minutes', '3', '--room', 'PC', '--level', str(s.args.level))
     m.type('\\x1f', .2); m.type('\\r', .3)
-    s.until('sala do PC na lista', lambda: 'PC  ' in m.screen() and '/3' in m.screen(), 12)
+    s.until('sala do PC na lista', lambda: 'PC  ' in m.screen() and 'ROBBY' in m.screen(), 12)
     m.type('\\r', .3)
     s.until('partida', lambda: 'TIME' in s.panel(m)[0], 15)
     me = next(i for i in range(3) if 'HUMAN' in s.panel(m)[3 + i])

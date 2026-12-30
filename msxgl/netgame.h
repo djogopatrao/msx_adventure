@@ -84,6 +84,7 @@ enum EVENTS
 	EV_LEFT,			// a saiu
 	EV_BACK,			// a voltou
 	EV_PACK,			// dragoes cacando juntos
+	EV_RIDE,			// a, na barriga de um dragao, voa com o morcego
 	EV_COUNT,
 };
 

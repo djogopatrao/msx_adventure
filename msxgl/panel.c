@@ -238,6 +238,7 @@ static const c8* const g_EventText[EV_COUNT] =
 	"\1 LEFT",
 	"\1 IS BACK",
 	"DRAGONS HUNT TOGETHER",
+	"\1 TAKES A FREE RIDE!",
 };
 static const c8* const g_DragonName[NUM_DRAGONS] = { "YELLOW DRAGON", "GREEN DRAGON", "RED DRAGON" };
 static const u8 g_DragonColor[NUM_DRAGONS] = { COLOR_DARK_YELLOW, COLOR_DARK_GREEN, COLOR_MEDIUM_RED };

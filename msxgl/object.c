@@ -411,10 +411,10 @@ static u8 ChooseBatTarget(Object* bat)
 	return count;
 }
 
-void Object_MoveBat()
+// Para onde o morcego vai; vale tambem na rede. Devolve quantos alvos achou, se procurou
+u8 Object_SteerBat()
 {
 	Object* bat = &g_Objects[OBJ_BAT];
-	bool held = (g_Held == OBJ_BAT);
 	u8 lastIndex = OBJ_SWORD;
 
 	if (bat->attr < BAT_SEARCH)
@@ -430,6 +430,14 @@ void Object_MoveBat()
 			bat->vy = Sign(target->y - bat->y) * BAT_SPEED;
 		}
 	}
+	return lastIndex;
+}
+
+void Object_MoveBat()
+{
+	Object* bat = &g_Objects[OBJ_BAT];
+	bool held = (g_Held == OBJ_BAT);
+	u8 lastIndex = Object_SteerBat();
 
 	if (!held)
 	{

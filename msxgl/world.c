@@ -602,7 +602,10 @@ static void Roam(u8 d)
 }
 
 #pragma restore
-static Player* g_Belly[NUM_DRAGONS];	// o jogador que cada um engoliu
+static u8 g_Belly[NUM_DRAGONS];			// o jogador que cada um engoliu
+static bool g_Told[NUM_DRAGONS];		// ja se avisou que o morcego leva os dois
+
+static bool InClaws(u8 d) { return g_BatHeld == (i8)(OBJ_DRAGON + d); }
 
 static void CloseMouth(u8 d)
 {
@@ -614,7 +617,8 @@ static void CloseMouth(u8 d)
 			continue;
 		Kill(p);
 		p->flags |= PF_EATEN;
-		g_Belly[d] = p;
+		g_Belly[d] = s;
+		g_Told[d] = FALSE;
 		g_Goal[d] = NO_GOAL;			// e passeia, ate ele renascer
 		o->attr = DRAGON_FULL;
 		Net_SendEvent(EV_EATEN, s, d);
@@ -713,9 +717,6 @@ static bool LureTo(u8 d, u8 id)
 // verde e vermelho: amarela, branca e preta); depois de um minuto em volta dela, a esquece por um tempo.
 static void Lure(u8 d)
 {
-	g_Goal[d] = NO_GOAL;
-	if (g_Objects[OBJ_DRAGON + d].attr != DRAGON_CHASE)
-		return;
 	u16 full = GUARD_TIME * (u16)g_StepsPerSecond;
 	u16 time = g_GuardTime[d];
 	bool bored = (time >= full);
@@ -763,8 +764,13 @@ static void PlanDragons()
 	const Object* o = &g_Objects[OBJ_DRAGON];
 	for (u8 d = 0; d < NUM_DRAGONS; ++d, ++o)
 	{
-		g_Prey[d] = (o->attr == DRAGON_CHASE) ? FindPrey(o) : MAX_PLAYERS;
-		Lure(d);
+		g_Prey[d] = MAX_PLAYERS;
+		g_Goal[d] = NO_GOAL;
+		if (o->attr == DRAGON_CHASE && !InClaws(d))
+		{
+			g_Prey[d] = FindPrey(o);
+			Lure(d);
+		}
 		if (g_Prey[d] == MAX_PLAYERS)
 			g_FightTime[d] = 0;
 		else if (g_FightTime[d] < 255 - PLAN_STEPS)
@@ -879,30 +885,38 @@ static void StepDragons()
 			g_DragonView[d] = DV_CHASE;
 			const Object* target = &g_Objects[g_Goal[d]];
 			bool lured = g_Goal[d] != NO_GOAL && target->room == o->room;
-			if (prey == MAX_PLAYERS && !lured)
+			bool carried = InClaws(d);
+			const Player* p = &g_Players[prey];
+			if (carried)
+				;							// vai onde o morcego for
+			else if (prey == MAX_PLAYERS && !lured)
 				Roam(d);
-			else
+			else if (lured)
 			{
-				const Player* p = &g_Players[prey];
-				if (lured)
+				u8 i = g_RingStep;
+				if (g_Place[d])
+					i += (g_Pack[d] == 2) ? RING_STEPS / 2 : g_Place[d] * (RING_STEPS / 3);
+				MoveTo(o, RingCenter(target->x, 148) + RingAt(i + RING_STEPS / 4), RingCenter(target->y - 12, 144) + RingAt(i), GUARD_SPEED);
+			}
+			else if (g_Pack[d] < 2)
+				MoveTo(o, p->x, p->y, (id == OBJ_DRAGON_RED) ? DRAGON_SPEED * 2 : DRAGON_SPEED);
+			else if (g_FormStep < FORM_CIRCLE)
+			{
+				u8 i = g_FormPhase + g_Place[d] * (FORM_POINTS / g_Pack[d]);
+				MoveTo(o, FormX(p, i), FormY(p, i), 5);
+			}
+			else
+				MoveTo(o, p->x, p->y, 6);
+			if (o->attr == DRAGON_FULL)
+			{
+				p = &g_Players[g_Belly[d]];
+				if (!(p->flags & PF_EATEN))
+					o->attr = DRAGON_CHASE;
+			}
+			else
+				for (u8 s = 0; s < MAX_PLAYERS; ++s)
 				{
-					u8 i = g_RingStep;
-					if (g_Place[d])
-						i += (g_Pack[d] == 2) ? RING_STEPS / 2 : g_Place[d] * (RING_STEPS / 3);
-					MoveTo(o, RingCenter(target->x, 148) + RingAt(i + RING_STEPS / 4), RingCenter(target->y - 12, 144) + RingAt(i), GUARD_SPEED);
-				}
-				else if (g_Pack[d] < 2)
-					MoveTo(o, p->x, p->y, (id == OBJ_DRAGON_RED) ? DRAGON_SPEED * 2 : DRAGON_SPEED);
-				else if (g_FormStep < FORM_CIRCLE)
-				{
-					u8 i = g_FormPhase + g_Place[d] * (FORM_POINTS / g_Pack[d]);
-					MoveTo(o, FormX(p, i), FormY(p, i), 5);
-				}
-				else
-					MoveTo(o, p->x, p->y, 6);
-				const Player* q = g_Players;
-				for (u8 s = 0; s < MAX_PLAYERS; ++s, ++q)
-				{
+					const Player* q = &g_Players[s];
 					if ((i8)q->room != o->room || !IsActive(q) || (q->flags & PF_PROTECT) || !Touches(q, id))
 						continue;
 					o->attr = (id == OBJ_DRAGON_RED) ? BITE_TIME_RED : BITE_TIME;
@@ -910,20 +924,20 @@ static void StepDragons()
 					o->y = q->y - 2;
 					break;
 				}
-			}
-			Object_ChangeRoom(id);
+			if (!carried)
+				Object_ChangeRoom(id);
 			if (o->attr == DRAGON_FULL)
 			{
-				Player* p = g_Belly[d];
-				if (p->flags & PF_EATEN)
+				Player* e = &g_Players[g_Belly[d]];
+				g_DragonView[d] = DV_FULL;
+				e->room = o->room;
+				e->x = o->x + 2;
+				e->y = o->y + 20;
+				if (carried && !g_Told[d])
 				{
-					g_DragonView[d] = DV_FULL;
-					p->room = o->room;
-					p->x = o->x + 2;
-					p->y = o->y + 20;
+					g_Told[d] = TRUE;
+					Net_SendEvent(EV_RIDE, g_Belly[d], 0);
 				}
-				else
-					o->attr = DRAGON_CHASE;
 			}
 		}
 
@@ -943,33 +957,14 @@ static void StepDragons()
 }
 
 //-----------------------------------------------------------------------------
-// Morcego: igual ao do jogo normal, mas nao leva dragoes
+// Morcego: igual ao do jogo normal. Leva tambem dragoes, vivos ou mortos, que nas garras dele so mordem
 
 static void StepBat()
 {
 	Object* bat = &g_Objects[OBJ_BAT];
 	bool held = (World_HolderOf(OBJ_BAT) != MAX_PLAYERS);
 
-	if (bat->attr < BAT_SEARCH)
-		++bat->attr;
-	else
-	{
-		if (bat->attr < 0 || g_Objects[(u8)bat->attr].room != bat->room)
-		{
-			u8 found[OBJ_DRAGON];
-			u8 count = 0;
-			for (u8 i = 0; i < OBJ_DRAGON; ++i)
-				if (g_Objects[i].room == bat->room && (i8)i != g_BatHeld)
-					found[count++] = i;
-			bat->attr = count ? found[Math_GetRandom8() % count] : BAT_SEARCH;
-		}
-		if (bat->attr >= 0)
-		{
-			const Object* target = &g_Objects[(u8)bat->attr];
-			bat->vx = Sign(target->x - bat->x) * BAT_SPEED;
-			bat->vy = Sign(target->y - bat->y) * BAT_SPEED;
-		}
-	}
+	Object_SteerBat();
 	if (bat->vx == 0 && bat->vy == 0 && bat->attr < 0)
 		bat->vy = BAT_SPEED;
 	if (!held)
@@ -1025,6 +1020,6 @@ void World_Step(u8 vblanks)
 	StepCup();
 	StepMagnet();
 	StepDoorsAndCup();
+	StepBat();			// antes dos dragoes: quem esta na barriga vai junto com o que ele leva
 	StepDragons();
-	StepBat();
 }

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# "obj": onde o robo viu o objeto pela ultima vez, se nao esta na sala dele.
 # As situacoes desenhadas no docs/bot-ai.md, para o lab.c: obj id sala x y, player lugar sala x y objeto
 cd "$(dirname "$0")/../../out/botdoc"
 clear='obj 0 31 20 20
@@ -33,7 +34,7 @@ echo "$clear"; echo "player 0 1 76 164 -1"; echo "obj 5 12 76 60"; echo "decide 
 echo "$clear"; echo "player 0 1 76 164 -1"; echo "obj 5 19 76 100"; echo "decide world2"
 echo "$clear"; echo "player 0 1 76 164 -1"; echo "obj 5 24 76 100"; echo "decide world3"
 # E corrida
-for r in 0 1; do echo "$clear"; echo "player 0 3 40 100 -1"; echo "obj 5 26 80 100"; echo "obj 3 2 80 92"; [ $r = 1 ] && echo "player 1 26 80 40 -1"; echo "decide race$r"; done
+for r in 0 1; do echo "$clear"; echo "player 0 3 8 32 -1"; echo "obj 5 26 80 100"; echo "obj 3 2 80 92"; [ $r = 1 ] && echo "player 1 3 152 100 -1"; echo "decide race$r"; done
 # F emboscada
 echo "$clear"; echo "obj 5 24 84 92"; echo "player 1 24 76 92 5"; echo "obj 3 23 88 92"; echo "player 0 23 80 92 3"; echo "decide gate"
 echo "$clear"; echo "obj 5 2 84 92"; echo "player 1 2 76 92 5"; echo "obj 4 2 20 40"; echo "player 0 2 20 140 -1"; echo "decide chase"

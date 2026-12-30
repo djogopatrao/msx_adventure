@@ -15,7 +15,7 @@ def save(name,w,h,body):
     f='%s/%s.html'%(W,name); open(f,'w').write('<meta charset=utf-8>%s<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d">%s%s</svg>'%(css,w,h,mk,body))
     subprocess.run(['chromium','--headless','--disable-gpu','--hide-scrollbars','--force-device-scale-factor=1.5','--window-size=%d,%d'%(w,h),'--screenshot=%s/%s.png'%(OUT,name),'file://'+f],check=True,stderr=subprocess.DEVNULL,stdout=subprocess.DEVNULL)
 b=''
-top=[('g',['Game state','from the host,','20 times a second']),('b',['1. Mark danger','dragons, swords,','magnets']),('b',['2. Flood the map','cost of reaching','every position']),('b',['3. Pick a goal','trophy, sword,','rival, home...'])]
+top=[('g',['Look around','this screen, plus','what it remembers']),('b',['1. Mark danger','dragons, swords,','magnets']),('b',['2. Flood the map','cost of reaching','every position']),('b',['3. Pick a goal','trophy, sword,','rival, home...'])]
 for i,(c,l) in enumerate(top):
     b+=box(20+i*265,20,220,100,c,l)
     if i: b+=line('M%d,70H%d'%(20+i*265-45,20+i*265-4))
@@ -23,7 +23,7 @@ b+=box(815,190,220,100,'b',['4. Follow the route','presses arrow keys,','one ste
 b+=box(415,190,290,100,'g',['The normal game code','moves the player: walls,','weight and speed all apply'])+line('M815,240H709')
 b+=line('M415,240H130V124')+txt(145,232,'the world changes, repeat')
 save('loop',1056,310,b)
-b=''; Q=[('Am I carrying the trophy?','Take it home'),('Do I have the sword, and is a dragon|or rival within easy reach?','Attack it'),('Does a rival have the trophy?','Chase, or wait at their gate'),('Will a rival reach the trophy|well before me?','Get the sword (or attack|the rival if I have it)'),('Can I reach the trophy?','Go for the trophy')]
+b=''; Q=[('Am I carrying the trophy?','Take it home'),('Do I have the sword, and is a dragon|or rival within easy reach?','Attack it'),('Does a rival have the trophy?','Chase, or wait at their gate'),('Will a rival I can see reach|the trophy well before me?','Get the sword (or attack|the rival if I have it)'),('Do I remember where the trophy|is, and can I get there?','Go for the trophy')]
 for i,(q,a) in enumerate(Q):
     y=20+i*105; q=q.split('|'); lv=' (level 2-3)' if i in (1,3) else ''
     b+=box(20,y,430,72,'o',q[:1] if len(q)==1 else ['','']) 
@@ -34,5 +34,5 @@ for i,(q,a) in enumerate(Q):
     if i in (1,3): b+=txt(905,y+42,'levels 2-3')
     if i==2: b+=txt(905,y+42,'level 1: wander')
     b+=line('M235,%d V%d'%(y+72,y+101))+txt(248,y+95,'no','n')
-b+=box(20,545,430,72,'g',['Fetch the magnet, or wander'])+txt(560,587,'(the trophy is stuck in a wall: the magnet can pull it out)')
+b+=box(20,545,430,72,'g',['Search the rooms, one by one'])+txt(560,575,'(if the trophy is stuck in a wall, it gets')+txt(560,599,'the magnet, which can pull it out)')
 save('decision',1056,637,b)

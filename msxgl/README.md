@@ -23,7 +23,7 @@ isso a interrupção, o player, as músicas e as variáveis ficam acima de AA70h
 
 Telas, tiles, sprites e tabelas das fases vão compactados no fim do `.COM`. Antes de o jogo começar,
 um carregador (`tools/attach_assets.py`) os copia para um segmento da memória mapeada, e `assets.c`
-os lê pela página 1. Sobram uns 8 bytes para código abaixo de AA70h, e o arquivo está no tamanho máximo, com o
+os lê pela página 1. Sobram uns 230 bytes para código abaixo de AA70h, e o arquivo está no tamanho máximo, com o
 `CompileComplexity` alto do `project_config.js` (o build leva uns 40 s).
 
 O linker inclui módulos inteiros, então `tools/trim_net.py` copia os de rede, de contas e do VDP do MSXgl para `gen/` sem as
@@ -79,6 +79,8 @@ criada recebe dois robôs (`bots.c`), para treinar.
   nela. Dentro da boca se anda a metade da velocidade.
 - Quem é comido passeia na barriga do dragão, e a tela o acompanha, até renascer. Nesse tempo o dragão não
   morde. Quem morre vê sobre o jogo a contagem para renascer, na cor do próprio jogador.
+- O morcego leva também dragões, vivos ou mortos. Nas garras dele o dragão não anda, mas morde quem encostar. Com alguém na
+  barriga, os dois vão juntos, e todos leem "TAKES A FREE RIDE!".
 - O corpo de um dragão morto barra os jogadores até ele voltar. De um vivo, só a boca aberta barra; quem está
   nela pode sair para qualquer lado.
 - Dragão morto volta em 40 s, onde morreu, piscando nos últimos 10. Dois ou três na mesma sala
@@ -98,7 +100,8 @@ Para testar com um MSX só. Compile com `./build.sh && pc/build.sh` (precisa do 
     dist/advbots --host --bots 2    # o mesmo, com mais um robô
     pc/openmsx_lan.py               # o openMSX, com janela, como mais um MSX da rede
 
-[docs/bot-ai.md](docs/bot-ai.md) (e `.pdf`) explica como os robôs decidem; `tools/botdoc/build.sh` refaz as figuras e o PDF,
+[docs/bot-ai.md](docs/bot-ai.md) (e `.pdf`) explica como os robôs decidem. Eles só sabem o que uma pessoa saberia: a própria sala, onde viram cada
+objeto pela última vez e as mensagens; `tools/botdoc/build.sh` refaz as figuras e o PDF,
 e `tools/botdoc/build.sh pdf`, só o PDF.
 
 [docs/map.txt](docs/map.txt) é o mapa da partida em letras: o mundo, uma letra por sala; a distância de cada sala aos

@@ -201,6 +201,7 @@ void Object_UpdateMagnetPriority();
 void Object_TouchDragon(u8 id);
 void Object_MoveDragons();
 void Object_MoveBat();
+u8   Object_SteerBat();
 void Object_MoveMagnet();
 
 // sound.c

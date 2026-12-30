@@ -6,7 +6,19 @@ What makes it a good player is one idea, repeated several times a second: **work
 
 ![The cycle of a bot](img/loop.png)
 
+A bot plays with the same information as a person. See "What a bot knows" below.
+
 All the maps in this document were drawn from the output of the real bot code (`pc/brain.c`), run on the real game rooms.
+
+## What a bot knows
+
+- **Its own screen.** It sees everything in the room it is in, and nothing in the others.
+- **Where it last saw each item.** It remembers the last place of the keys, the sword, the magnet, the bridge and the trophy. If it comes back and the item is gone, it forgets that place. If it sees an item leave through an exit, it knows which room it went to.
+- **Dragons, the bat and rivals only while they are on its screen.** It keeps no memory of where they were.
+- **The messages.** "X GOT THE TROPHY" makes it forget where the trophy was and tells it who has it. It believes that until a message or its own eyes say otherwise, or for 60 seconds at most.
+- **The map**, including which castle gates are open. It has known the rooms from the start, like someone who has played many times.
+
+When it doesn't know where the trophy is, it searches: it visits the rooms where the trophy can appear, nearest first, skipping those it has seen since the trophy vanished. If that fails, it looks in every room, because the trophy may have been dropped anywhere.
 
 ## 1. Flooding the map
 
@@ -14,9 +26,9 @@ The bot starts from its own position and spreads outwards like water, one 4-pixe
 
 ![Situation, flood and route](img/flood.png)
 
-The flood doesn't stop at the edge of the screen. It goes through exits and open castle gates and covers all the rooms, so a single flood answers every question at once: how far is the trophy, the sword, my castle, each rival? In our tests a full decision took 4 to 8 ms on a PC.
+The flood doesn't stop at the edge of the screen. It goes through exits and open castle gates and covers all the rooms, so a single flood answers every question at once: how far is the trophy I saw, the sword, my castle, the rival on my screen? In our tests a full decision took 4 to 8 ms on a PC.
 
-This is a real route from the yellow castle to a trophy six rooms away:
+This is a real route from the yellow castle to a trophy it had seen six rooms away:
 
 ![A route through seven rooms](img/journey.png)
 
@@ -51,21 +63,21 @@ To avoid changing its mind all the time, it treats the goal it already has as on
 
 ### Who gets there first?
 
-Bots of levels 2 and 3 also flood the map from each rival's position. That tells them who would win a race to the trophy. Below, the route to the trophy crosses eight rooms, at a cost of 481. With nobody else around, the bot walks past the sword and goes for it:
+Bots of levels 2 and 3 also flood the map from the position of each rival on their screen. That tells them who would win a race to the trophy. Below, the route to the remembered trophy crosses eight rooms, at a cost of 514. With nobody else around, the bot walks past the sword and goes for it:
 
 ![Alone, it goes for the trophy](img/race_alone.png)
 
-Now a rival (white) stands next to the trophy, at a cost of only 26. The race is lost, so the same bot picks up the sword instead, to take the trophy from whoever gets it:
+Now a rival (white) is in the same room, far ahead on the way to the trophy. The race looks lost, so the same bot picks up the sword instead, to take the trophy from whoever gets it:
 
-![With a rival close to the trophy, it gets the sword](img/race_rival.png)
+![With a rival ahead, it gets the sword](img/race_rival.png)
 
 ### When a rival has the trophy
 
-- **With the sword**, it chases the carrier. If it can reach the carrier's castle gate first, it waits there instead.
+- **With the sword**, it attacks a carrier it can see. If the carrier is out of sight, it goes to that player's castle gate and waits there.
 - **With the magnet**, it gets close enough to pull the trophy away.
-- **Empty-handed**, it goes for whichever is most convenient: the sword, the magnet, or the trophy itself, since touching a carried trophy makes it fall.
+- **Empty-handed**, it goes for whichever is most convenient: the sword, the magnet, or the trophy itself, since touching a carried trophy makes it fall. If it knows where none of them is, it waits at the gate.
 
-In this ambush the bot needs 154 points to reach the white castle's gate, and the carrier needs 366 to get home:
+In this ambush the bot only read the message that white got the trophy. It doesn't know where white is, but it knows where white has to go:
 
 ![The ambush at the gate](img/ambush.png)
 
@@ -86,11 +98,12 @@ Two more routes, around a dead dragon and towards a trophy in a rival's hands:
 
 Times are for a 60 Hz match. Level 3 isn't smarter than level 2: it just reacts faster and never hesitates.
 
+A bot that keeps entering the same room without getting anywhere loses its fear: after the second time, each new entry halves the cost of danger. Without this it could leave a guarded room, forget the dragon, and walk back in for minutes.
+
 If a bot doesn't move for about ten steps, it walks in a random direction for a moment and then thinks again. This frees it from tight spots.
 
 ## 5. Limits
 
-- **They see everything.** A bot uses the whole game state that every player's machine receives, so it knows where things are even in rooms it has never visited. A person only sees one screen.
 - **They don't predict movement.** Dragons and rivals are treated as standing still until the next decision.
 - **They don't use keys as dragon traps**, and they don't use the bridge.
 - **They don't cooperate**, not even two bots on the same PC.
@@ -102,10 +115,11 @@ These are the natural next steps for smarter bots.
 | Part | Function in `pc/brain.c` |
 |---|---|
 | Movement rules | `Step` |
+| What it sees, remembers and reads | `Look`, `Hear` |
 | Danger map | `FindDangers` |
 | Flood | `Flood` |
 | What can be reached | `Check` |
-| Choice of goal | `Decide`, `Chase` |
+| Choice of goal | `Decide`, `Chase`, `Search` |
 | Levels, pauses, key presses | `Brain_Keys` |
 
 The practice bots inside the MSX program (`bots.c`), used when there is no network, are much simpler: they walk to the centre of the room, pick a random exit, and ignore walls.
