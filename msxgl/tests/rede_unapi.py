@@ -23,7 +23,7 @@ COM = HERE.parent / 'dist/ADVENT.COM'
 SYM = {n: int(v, 16) for v, n in re.findall(r'\s([0-9A-F]{8})\s+(_\w+)', (HERE.parent / 'out/dos/adventure.map').read_text())}
 MACHINES = {'msx1': 'Gradiente_Expert_GPC-1:dos2:nextor_ram', 'msx2': 'Philips_NMS_8245:dos2:msxdos2_ram',
             'msx2p': 'Panasonic_FS-A1WX:dos2:msxdos2_ram', 'tr': 'Panasonic_FS-A1ST:dos2'}
-PLAYER, OBJ, CUP = 23, 13, 5
+PLAYER, OBJ, CUP = 24, 13, 5
 HOOK = 'list [w 0xFD9F] [w 0xFDA1] [w 0xFC4A] [debug read memory 0xF3DB]'
 bad = []
 
@@ -119,8 +119,8 @@ class Party:
         m.tcl('; '.join('debug write memory %d %d' % (a + i, v) for i, v in enumerate(b)))
 
     def player(self, m, s):
-        b = self.read(m, SYM['_g_Players'] + PLAYER * s, 12)
-        return dict(zip(('flags', 'room', 'x', 'y', 'held', 'epoch', 'cup', 'kills', 'dragons', 'wait'), struct.unpack('<BBhhbBBBBB', b)))
+        b = self.read(m, SYM['_g_Players'] + PLAYER * s, 13)
+        return dict(zip(('flags', 'room', 'x', 'y', 'held', 'epoch', 'cup', 'medals', 'kills', 'dragons', 'wait'), struct.unpack('<BBhhbBBBBBB', b)))
 
     def put(self, slot, room, x, y):
         """O dono muda o jogador de lugar. Tudo numa ordem so: o jogo nao anda no meio."""

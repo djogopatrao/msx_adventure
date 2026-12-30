@@ -132,18 +132,19 @@ void Panel_ShowInput(const c8* text) { (void)text; }
 void Panel_AddEvent(u8 event, u8 a, u8 b)
 {
 	static const char* const dragon[NUM_DRAGONS] = { "YELLOW", "GREEN", "RED" };
+	static const char* const medal[MEDAL_COUNT] = { "FREE RIDE", "OUTSOURCED", "MAGNET", "SLAYER" };
 	static const char* const text[EV_COUNT] =
 	{
 		"\1 KILLED BY \2", "\1 EATEN BY \3 DRAGON", "\1 GOT THE TROPHY", "\1 SCORES!", "\1 KILLED \3 DRAGON",
 		"\1 LOST ITEM TO \2", "\1 OPENED \2'S GATE", "\3 DRAGON RESPAWNED", "\1 LEFT", "\1 IS BACK", "DRAGONS HUNT TOGETHER",
-		"\1 TAKES A FREE RIDE!",
+		"\1 TAKES A FREE RIDE!", "\4 MEDAL FOR \1!",
 	};
 	char line[100];
 	int n = 0;
 	for (const char* c = text[event]; *c; ++c)
 	{
 		char one[2] = { *c, 0 };
-		n += snprintf(line + n, sizeof(line) - n, "%s", *c == 1 ? (const char*)Net_GetName(a) : *c == 2 ? (const char*)Net_GetName(b) : *c == 3 ? dragon[b] : one);
+		n += snprintf(line + n, sizeof(line) - n, "%s", *c == 1 ? (const char*)Net_GetName(a) : *c == 2 ? (const char*)Net_GetName(b) : *c == 3 ? dragon[b] : *c == 4 ? medal[b] : one);
 	}
 	Print(line);
 	Brain_OnEvent(event, a, b);
@@ -155,8 +156,8 @@ static void ShowScore()
 	int n = 0;
 	for (int s = 0; s < MAX_PLAYERS; ++s)
 		if (g_Players[s].flags & PF_PRESENT)
-			n += snprintf(line + n, sizeof(line) - n, "   %s T%d K%d D%d", (const char*)Net_GetName(s),
-				g_Players[s].score[0], g_Players[s].score[1], g_Players[s].score[2]);
+			n += snprintf(line + n, sizeof(line) - n, "   %s T%d M%d K%d D%d", (const char*)Net_GetName(s),
+				g_Players[s].score[SCORE_TROPHY], g_Players[s].score[SCORE_MEDAL], g_Players[s].score[SCORE_KILL], g_Players[s].score[SCORE_DRAGON]);
 	if (n)
 		Print(line);
 }

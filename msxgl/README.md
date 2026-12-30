@@ -23,7 +23,7 @@ isso a interrupção, o player, as músicas e as variáveis ficam acima de AA70h
 
 Telas, tiles, sprites e tabelas das fases vão compactados no fim do `.COM`. Antes de o jogo começar,
 um carregador (`tools/attach_assets.py`) os copia para um segmento da memória mapeada, e `assets.c`
-os lê pela página 1. Sobram uns 230 bytes para código abaixo de AA70h, e o arquivo está no tamanho máximo, com o
+os lê pela página 1. Sobram uns 370 bytes para código abaixo de AA70h, e o arquivo está no tamanho máximo, com o
 `CompileComplexity` alto do `project_config.js` (o build leva uns 40 s).
 
 O linker inclui módulos inteiros, então `tools/trim_net.py` copia os de rede, de contas e do VDP do MSXgl para `gen/` sem as
@@ -50,15 +50,18 @@ Usa o `network/net_party` do MSXgl, que precisa de uma placa com UNAPI TCP/IP. S
 criada recebe dois robôs (`bots.c`), para treinar.
 
 - Quem cria a sala roda as regras (`world.c`). A cada passo recebe 6 bytes de cada convidado (sala,
-  posição, direção, botão), se mudaram, e manda 71 bytes a cada um. Estados podem se perder; mensagens, não.
+  posição, direção, botão), se mudaram, e manda 74 bytes a cada um. Estados podem se perder; mensagens, não.
 - A cor e o castelo de cada um são sorteados quando a sala é criada; a sala já os mostra. Quem cria a sala não tem cor fixa.
 - Cada um começa na frente do seu castelo e entra nele sem chave; os outros precisam dela.
 - O mapa é o do jogo 2 com as trocas de `g_NetMap` (`adventure.c`): dentro dos castelos branco e preto há só uma câmara
   vazia; há uma sala nova (8, a R do `docs/map.txt`) entre a frente do castelo preto e a 13; e o labirinto que ficava atrás
   do castelo preto liga a 8 à 23 (N), perto do branco. Os lados dele levam a salas diferentes conforme a altura
   (`Room_Next`), e `PatchMap` abre e fecha as passagens (`room.c`). O jogo de um jogador não muda.
-- Taça no próprio castelo: 1 ponto, e ela reaparece numa sala neutra. Só ela pode aparecer também na R. O placar mostra taças (T),
-  jogadores (K) e dragões mortos (D), que desempatam nessa ordem.
+- Taça no próprio castelo: 1 ponto, e ela reaparece numa sala neutra. Só ela pode aparecer também na R. O placar mostra taças (TR),
+  medalhas (M), jogadores (KI) e dragões mortos (DR), que desempatam nessa ordem.
+- Há quatro medalhas por partida, cada uma só para o primeiro que a conseguir: FREE RIDE, passear na barriga de um dragão levado
+  pelo morcego; OUTSOURCED, o morcego levar a taça ao seu castelo; MAGNET, levar para casa a taça que puxou com o ímã, se
+  ninguém mais a pegou no caminho; SLAYER, matar os três dragões.
 - Só a espada na mão de alguém mata; encostar em quem a carrega, não. Os mortos renascem em 5 s no castelo, protegidos por 2 s.
 - Ímã na mão puxa quem carrega algo; depois de 1 s por perto, o objeto cai. A taça solta na sala vem
   até a mão, e os outros objetos soltos acompanham quem leva o ímã.
@@ -81,6 +84,8 @@ criada recebe dois robôs (`bots.c`), para treinar.
   morde. Quem morre vê sobre o jogo a contagem para renascer, na cor do próprio jogador.
 - O morcego leva também dragões, vivos ou mortos. Nas garras dele o dragão não anda, mas morde quem encostar. Com alguém na
   barriga, os dois vão juntos, e todos leem "TAKES A FREE RIDE!".
+- Quando ninguém toca na taça ou no ímã por 60 s, o morcego vai direto até lá, atravessando paredes, e o leva (primeiro a taça).
+  Só não entra num castelo fechado.
 - O corpo de um dragão morto barra os jogadores até ele voltar. De um vivo, só a boca aberta barra; quem está
   nela pode sair para qualquer lado.
 - Dragão morto volta em 40 s, onde morreu, piscando nos últimos 10. Dois ou três na mesma sala
@@ -166,9 +171,8 @@ do MSXgl (`tools/nettest`). `perfil` mostra onde o dono da sala gasta o tempo.
 ## Backlog
 
 - Modo V9968, com mais sprites por linha.
-- Objetos dentro de paredes. O que um jogador larga já cai onde ele estava, mas o ímã e o morcego
-  ainda podem levar algo para dentro de uma parede, de onde ninguém o tira. Já aconteceu de o ímã
-  preso puxar uma chave (com o dragão) e a taça, e a partida não ter mais como terminar com pontos.
+- Objetos dentro de paredes. A taça e o ímã o morcego tira de lá depois de um minuto; as chaves, a espada e
+  a ponte ainda podem ficar presas.
 
 ## Diferenças para o original
 

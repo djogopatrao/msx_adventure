@@ -50,12 +50,23 @@ static u8  g_ClockVBlanks;
 static u8  g_StartX[NUM_MOVING], g_StartY[NUM_MOVING];	// da tabela da fase
 static u8  g_CupSafe;					// passos em que ninguem derruba a taca que acabou de ser pega
 static u8  g_Lost;						// jogadores que sairam, um bit cada
+static u8  g_Given;						// medalhas ja dadas, um bit cada
+static u8  g_Slain[MAX_PLAYERS];		// dragoes que cada um matou, um bit cada
+static u8  g_Puller;					// quem puxou a taca com o ima, se ninguem mais a pegou
+u8  g_Idle[2];							// segundos em que ninguem toca no ima e na taca
+static u8  g_Wanted;					// qual deles o morcego vai buscar (0 = nenhum)
+static i8  g_BatRoom;					// de onde o morcego calculou o caminho ate um deles
+static u8  g_BatWay;
 
 //-----------------------------------------------------------------------------
 // Utilidades
 
-static u8 CastleRoom(u8 slot) { return g_Objects[OBJ_DOOR + slot].room; }
-static u8 InsideRoom(u8 slot) { return (u8)g_Objects[OBJ_DOOR + slot].attr; }
+// Uma chamada ocupa bem menos que a multiplicacao em cada lugar
+static Object* Obj(u8 id) { return &g_Objects[id]; }
+static Player* Who(u8 slot) { return &g_Players[slot]; }
+
+static u8 CastleRoom(u8 slot) { return Obj(OBJ_DOOR + slot)->room; }
+static u8 InsideRoom(u8 slot) { return (u8)Obj(OBJ_DOOR + slot)->attr; }
 
 u8 World_Distance(i16 a, i16 b)
 {
@@ -72,14 +83,14 @@ static bool IsActive(const Player* p) { return (p->flags & PF_ALIVE) != 0; }		//
 u8 World_HolderOf(u8 id)
 {
 	u8 s = 0;
-	while (s < MAX_PLAYERS && g_Players[s].held != (i8)id)
+	while (s < MAX_PLAYERS && Who(s)->held != (i8)id)
 		++s;
 	return s;
 }
 
 static bool Touches(const Player* p, u8 id)
 {
-	const Object* o = &g_Objects[id];
+	const Object* o = Obj(id);
 	if (o->room != (i8)p->room)
 		return FALSE;
 	// Sem sinal, uma so comparacao vale pelas duas pontas do intervalo
@@ -97,7 +108,7 @@ static bool Touches(const Player* p, u8 id)
 #pragma opt_code_size
 static void Scatter(u8 id)
 {
-	Object* o = &g_Objects[id];
+	Object* o = Obj(id);
 	u8 room = g_Neutral[Math_GetRandom8() & (NEUTRAL_COUNT - 1)], x = g_StartX[id];
 	if (id == OBJ_CUP)
 	{
@@ -124,7 +135,7 @@ static void Drop(Player* p)
 	if (id != OBJ_BRIDGE)
 	{
 		// Ao lado do jogador poderia ser dentro de uma parede, de onde ninguem o tiraria
-		Object* o = &g_Objects[id];
+		Object* o = Obj(id);
 		o->x = p->x;
 		o->y = p->y;
 	}
@@ -150,6 +161,16 @@ static void Kill(Player* p)
 		g_BatHeld = NONE;
 }
 
+static void GiveMedal(u8 slot, u8 medal)
+{
+	u8 bit = 1 << medal;
+	if (g_Given & bit)
+		return;
+	g_Given |= bit;
+	++Who(slot)->score[SCORE_MEDAL];
+	Net_SendEvent(EV_MEDAL, slot, medal);
+}
+
 //-----------------------------------------------------------------------------
 void World_Start(u8 minutes)
 {
@@ -159,13 +180,13 @@ void World_Start(u8 minutes)
 	g_BatHeld = NONE;
 	for (u8 id = 0; id < NUM_MOVING; ++id)
 	{
-		g_StartX[id] = (u8)g_Objects[id].x;
-		g_StartY[id] = (u8)g_Objects[id].y;
+		g_StartX[id] = (u8)Obj(id)->x;
+		g_StartY[id] = (u8)Obj(id)->y;
 		Scatter(id);
 	}
 	for (u8 d = 0; d < NUM_DRAGONS; ++d)
 	{
-		g_DragonHome[d] = g_Objects[OBJ_DRAGON + d].room;
+		g_DragonHome[d] = Obj(OBJ_DRAGON + d)->room;
 		g_DragonTimer[d] = 0;
 		g_FightTime[d] = 0;
 		g_Goal[d] = NO_GOAL;
@@ -178,12 +199,15 @@ void World_Start(u8 minutes)
 	g_PlanStep = g_RingStep = 0;
 	g_PackSize = 0;
 	g_ClockVBlanks = 0;
-	g_Lost = 0;
+	g_Lost = g_Given = 0;
+	g_Puller = MAX_PLAYERS;
+	Mem_Set(0, g_Slain, sizeof(g_Slain));
+	g_Idle[0] = g_Idle[1] = g_Wanted = 0;
 	g_TimeLeft = (u16)minutes * 60;
 	g_MatchOver = FALSE;
 	for (u8 s = 0; s < MAX_PLAYERS; ++s)
 	{
-		Player* p = &g_Players[s];
+		Player* p = Who(s);
 		Mem_Set(0, p, sizeof(Player));
 		p->held = NONE;
 		Place(p, CastleRoom(s), 76, 160);
@@ -228,7 +252,7 @@ static bool PassesThrough(const Player* p, const u8* data)
 // Posicao mandada por um jogador
 void World_Input(u8 slot, const u8* data, u8 size)
 {
-	Player* p = &g_Players[slot];
+	Player* p = Who(slot);
 	if (slot >= MAX_PLAYERS || size < IN_SIZE || data[IN_ROOM] >= NUM_ROOMS)
 		return;
 	if (data[IN_DROP] != p->dropCount)
@@ -255,8 +279,9 @@ void World_Input(u8 slot, const u8* data, u8 size)
 
 static void Grab(Player* p, u8 slot, u8 id)
 {
-	Object* o = &g_Objects[id];
+	Object* o = Obj(id);
 	Drop(p);
+	g_Wanted = 0;
 	if (g_BatHeld == (i8)id)			// toma do morcego
 	{
 		g_BatHeld = NONE;
@@ -267,6 +292,8 @@ static void Grab(Player* p, u8 slot, u8 id)
 	p->dy = o->y + 8 * p->dirY - p->y;
 	if (id == OBJ_CUP)
 	{
+		if (g_Puller != slot)
+			g_Puller = MAX_PLAYERS;
 		g_CupSafe = g_StepsPerSecond;		// senao, pega ao lado do outro, cairia no mesmo instante
 		Net_SendEvent(EV_GOT_CUP, slot, 0);
 	}
@@ -274,7 +301,7 @@ static void Grab(Player* p, u8 slot, u8 id)
 
 static void StepPlayer(u8 slot)
 {
-	Player* p = &g_Players[slot];
+	Player* p = Who(slot);
 	bool present = Link_IsPresent(slot);
 	u8 bit = 1 << slot;
 	if (!present)
@@ -338,7 +365,7 @@ static void StepPlayer(u8 slot)
 
 	if (p->held != NONE)
 	{
-		Object* o = &g_Objects[(u8)p->held];
+		Object* o = Obj((u8)p->held);
 		o->room = p->room;
 		o->x = p->x + p->dx;
 		o->y = p->y + p->dy;
@@ -368,8 +395,8 @@ static void StepSword()
 	u8 s = FindToucher(OBJ_SWORD, PF_PROTECT);
 	if (s == MAX_PLAYERS)
 		return;
-	Kill(&g_Players[s]);
-	++g_Players[g_Owner].score[SCORE_KILL];
+	Kill(Who(s));
+	++Who(g_Owner)->score[SCORE_KILL];
 	Net_SendEvent(EV_KILLED, s, g_Owner);
 }
 
@@ -384,9 +411,9 @@ static void StepCup()
 	u8 s = FindToucher(OBJ_CUP, 0);
 	if (s == MAX_PLAYERS)
 		return;
-	Drop(&g_Players[g_Owner]);
-	if (g_Players[s].held != OBJ_MAGNET)		// com o ima, ela vem ate a mao
-		g_Players[s].dropped = OBJ_CUP;
+	Drop(Who(g_Owner));
+	if (Who(s)->held != OBJ_MAGNET)		// com o ima, ela vem ate a mao
+		Who(s)->dropped = OBJ_CUP;
 	Net_SendEvent(EV_LOST, g_Owner, s);
 }
 
@@ -412,7 +439,7 @@ static void StepMagnet()
 	// Na mao de um jogador, atrai os outros que carregam algo
 	for (u8 s = 0; s < MAX_PLAYERS; ++s)
 	{
-		Player* p = &g_Players[s];
+		Player* p = Who(s);
 		p->flags &= ~PF_PULLED;
 		if (owner == MAX_PLAYERS || s == owner || !IsActive(p) || p->held == NONE || (i8)p->room != magnet->room)
 		{
@@ -436,18 +463,20 @@ static void StepMagnet()
 	// ate a mao; os outros so acompanham, sem encostar, porque encostar trocaria o ima por eles.
 	static const u8 order[] = { OBJ_CUP, OBJ_SWORD, OBJ_BRIDGE, OBJ_KEY_YELLOW, OBJ_KEY_WHITE, OBJ_KEY_BLACK };
 	bool carried = (owner != MAX_PLAYERS);
-	i16 x = carried ? g_Players[owner].x : magnet->x;
-	i16 y = carried ? g_Players[owner].y : magnet->y + 16;
+	i16 x = carried ? Who(owner)->x : magnet->x;
+	i16 y = carried ? Who(owner)->y : magnet->y + 16;
 	u8 speed = carried ? MAGNET_STEP : MAGNET_SPEED;
 	for (u8 j = 0; j < sizeof(order); ++j)
 	{
 		u8 id = order[j];
-		Object* o = &g_Objects[id];
+		Object* o = Obj(id);
 		if (o->room != magnet->room || g_BatHeld == (i8)id || World_HolderOf(id) != MAX_PLAYERS)
 			continue;
 		u8 near = (carried && id != OBJ_CUP) ? MAGNET_FOLLOW : MAGNET_STEP;
 		if (Distance(o->x, x) < near && Distance(o->y, y) < near)
 			continue;						// este ja chegou: a vez e do proximo
+		if (id == OBJ_CUP)
+			g_Puller = owner;
 		Attract(&o->x, x, speed);
 		Attract(&o->y, y, speed);
 		Object_ChangeRoom(id);
@@ -461,7 +490,7 @@ static void StepDoorsAndCup()
 {
 	for (u8 s = 0; s < MAX_PLAYERS; ++s)
 	{
-		Object* door = &g_Objects[OBJ_DOOR + s];
+		Object* door = Obj(OBJ_DOOR + s);
 		if (!(door->attr & DOOR_OPEN) && Object_Collide(OBJ_KEY_YELLOW + s, OBJ_DOOR + s))
 		{
 			door->attr |= DOOR_OPEN;
@@ -469,15 +498,21 @@ static void StepDoorsAndCup()
 			if (who != MAX_PLAYERS)
 				Net_SendEvent(EV_GATE, who, s);
 		}
-		if (g_Objects[OBJ_CUP].room == (i8)InsideRoom(s) && (g_Players[s].flags & PF_PRESENT))
+		if (g_Objects[OBJ_CUP].room == (i8)InsideRoom(s) && (Who(s)->flags & PF_PRESENT))
 		{
 			u8 who = World_HolderOf(OBJ_CUP);
 			if (who != MAX_PLAYERS)
-				g_Players[who].held = NONE;
-			if (g_BatHeld == OBJ_CUP)
-				g_BatHeld = NONE;
-			++g_Players[s].score[SCORE_TROPHY];
+				Who(who)->held = NONE;
+			++Who(s)->score[SCORE_TROPHY];
 			Net_SendEvent(EV_SCORED, s, 0);
+			if (g_BatHeld == OBJ_CUP)
+			{
+				g_BatHeld = NONE;
+				GiveMedal(s, MEDAL_OUTSOURCED);
+			}
+			if (g_Puller == s)
+				GiveMedal(s, MEDAL_MAGNET);
+			g_Puller = MAX_PLAYERS;
 			Scatter(OBJ_CUP);
 		}
 	}
@@ -579,7 +614,7 @@ static void SetCourse(Object* o, u8 dir)
 // Sem presa: vai ajudar quem esta lutando ha algum tempo, ou passeia
 static void Roam(u8 d)
 {
-	Object* o = &g_Objects[OBJ_DRAGON + d];
+	Object* o = Obj(OBJ_DRAGON + d);
 	i8 room = o->room;
 	u8 random = Math_GetRandom8();
 	bool lost = (o->vx == 0 && o->vy == 0);
@@ -587,9 +622,9 @@ static void Roam(u8 d)
 	{
 		u8 dir = 4;
 		for (u8 i = 0; i < NUM_DRAGONS; ++i)
-			if (i != d && g_FightTime[i] > DRAGON_CALL * g_StepsPerSecond && g_Objects[OBJ_DRAGON + i].room != room)
+			if (i != d && g_FightTime[i] > DRAGON_CALL * g_StepsPerSecond && Obj(OBJ_DRAGON + i)->room != room)
 			{
-				dir = FindWay((u8)room, (u8)g_Objects[OBJ_DRAGON + i].room);
+				dir = FindWay((u8)room, (u8)Obj(OBJ_DRAGON + i)->room);
 				break;
 			}
 		if (dir < 4)
@@ -609,7 +644,7 @@ static bool InClaws(u8 d) { return g_BatHeld == (i8)(OBJ_DRAGON + d); }
 
 static void CloseMouth(u8 d)
 {
-	Object* o = &g_Objects[OBJ_DRAGON + d];
+	Object* o = Obj(OBJ_DRAGON + d);
 	Player* p = g_Players;
 	for (u8 s = 0; s < MAX_PLAYERS; ++s, ++p)
 	{
@@ -645,8 +680,8 @@ static void ChoosePlaces(const u8* prey, const u8* pack, u8* place)
 			for (u8 d = 0; d < NUM_DRAGONS; ++d)
 				if (pack[d] >= 2)
 				{
-					const Object* o = &g_Objects[OBJ_DRAGON + d];
-					const Player* p = &g_Players[prey[d]];
+					const Object* o = Obj(OBJ_DRAGON + d);
+					const Player* p = Who(prey[d]);
 					u8 n = place[d];
 					if (swap && n)
 						n = pack[d] - n;
@@ -670,20 +705,20 @@ static void ChoosePlaces(const u8* prey, const u8* pack, u8* place)
 // objeto, e so avanca em quem chegar perto. Da sala ao lado ele vem, e entra num castelo aberto.
 static bool LureTo(u8 d, u8 id)
 {
-	Object* o = &g_Objects[OBJ_DRAGON + d];
-	const Object* target = &g_Objects[id];
+	Object* o = Obj(OBJ_DRAGON + d);
+	const Object* target = Obj(id);
 	i8 room = o->room, goal = target->room;
 	if (goal == room)
 	{
 		u8 s = World_HolderOf(id);
 		if (s != MAX_PLAYERS)
 		{
-			if (!(g_Players[s].flags & PF_PROTECT))
+			if (!(Who(s)->flags & PF_PROTECT))
 				g_Prey[d] = s;
 			return TRUE;
 		}
 		s = FindPrey(target);
-		if (s != MAX_PLAYERS && (Distance(g_Players[s].x, target->x) > GUARD_RANGE || Distance(g_Players[s].y, target->y) > GUARD_RANGE))
+		if (s != MAX_PLAYERS && (Distance(Who(s)->x, target->x) > GUARD_RANGE || Distance(Who(s)->y, target->y) > GUARD_RANGE))
 			s = MAX_PLAYERS;
 		g_Prey[d] = s;
 		if (s == MAX_PLAYERS)
@@ -693,7 +728,7 @@ static bool LureTo(u8 d, u8 id)
 	if (g_Prey[d] != MAX_PLAYERS)
 		return FALSE;
 	for (u8 s = 0; s < MAX_PLAYERS; ++s)
-		if (goal == (i8)InsideRoom(s) && (g_Objects[OBJ_DOOR + s].attr & DOOR_OPEN))
+		if (goal == (i8)InsideRoom(s) && (Obj(OBJ_DOOR + s)->attr & DOOR_OPEN))
 		{
 			goal = CastleRoom(s);
 			if (goal == room)
@@ -730,7 +765,7 @@ static void Lure(u8 d)
 	{
 		u8 key = OBJ_KEY_YELLOW + d;
 		LureTo(d, key);
-		if (g_Objects[key].room == g_Objects[OBJ_DRAGON + d].room && World_HolderOf(key) == MAX_PLAYERS)
+		if (Obj(key)->room == Obj(OBJ_DRAGON + d)->room && World_HolderOf(key) == MAX_PLAYERS)
 			time += PLAN_STEPS;
 		else
 			time = 0;
@@ -844,10 +879,10 @@ static void StepDragons()
 	for (u8 d = 0; d < NUM_DRAGONS; ++d)
 	{
 		u8 id = OBJ_DRAGON + d;
-		Object* o = &g_Objects[id];
+		Object* o = Obj(id);
 		u16 timer = g_DragonTimer[d];
 		u8 prey = g_Prey[d];
-		if (prey != MAX_PLAYERS && (g_Players[prey].room != (u8)o->room || !IsActive(&g_Players[prey])))
+		if (prey != MAX_PLAYERS && (Who(prey)->room != (u8)o->room || !IsActive(Who(prey))))
 			prey = MAX_PLAYERS;		// fugiu ou morreu desde o ultimo plano
 		if (timer)
 			g_DragonTimer[d] = --timer;
@@ -883,10 +918,10 @@ static void StepDragons()
 		else
 		{
 			g_DragonView[d] = DV_CHASE;
-			const Object* target = &g_Objects[g_Goal[d]];
+			const Object* target = Obj(g_Goal[d]);
 			bool lured = g_Goal[d] != NO_GOAL && target->room == o->room;
 			bool carried = InClaws(d);
-			const Player* p = &g_Players[prey];
+			const Player* p = Who(prey);
 			if (carried)
 				;							// vai onde o morcego for
 			else if (prey == MAX_PLAYERS && !lured)
@@ -909,14 +944,14 @@ static void StepDragons()
 				MoveTo(o, p->x, p->y, 6);
 			if (o->attr == DRAGON_FULL)
 			{
-				p = &g_Players[g_Belly[d]];
+				p = Who(g_Belly[d]);
 				if (!(p->flags & PF_EATEN))
 					o->attr = DRAGON_CHASE;
 			}
 			else
 				for (u8 s = 0; s < MAX_PLAYERS; ++s)
 				{
-					const Player* q = &g_Players[s];
+					const Player* q = Who(s);
 					if ((i8)q->room != o->room || !IsActive(q) || (q->flags & PF_PROTECT) || !Touches(q, id))
 						continue;
 					o->attr = (id == OBJ_DRAGON_RED) ? BITE_TIME_RED : BITE_TIME;
@@ -928,7 +963,7 @@ static void StepDragons()
 				Object_ChangeRoom(id);
 			if (o->attr == DRAGON_FULL)
 			{
-				Player* e = &g_Players[g_Belly[d]];
+				Player* e = Who(g_Belly[d]);
 				g_DragonView[d] = DV_FULL;
 				e->room = o->room;
 				e->x = o->x + 2;
@@ -937,6 +972,7 @@ static void StepDragons()
 				{
 					g_Told[d] = TRUE;
 					Net_SendEvent(EV_RIDE, g_Belly[d], 0);
+					GiveMedal(g_Belly[d], MEDAL_RIDE);
 				}
 			}
 		}
@@ -949,8 +985,11 @@ static void StepDragons()
 				u8 who = World_HolderOf(OBJ_SWORD);
 				if (who != MAX_PLAYERS)
 				{
-					++g_Players[who].score[SCORE_DRAGON];
+					++Who(who)->score[SCORE_DRAGON];
 					Net_SendEvent(EV_SLAIN, who, d);
+					g_Slain[who] |= 1 << d;
+					if (g_Slain[who] == 7)
+						GiveMedal(who, MEDAL_SLAYER);
 				}
 			}
 	}
@@ -959,12 +998,69 @@ static void StepDragons()
 //-----------------------------------------------------------------------------
 // Morcego: igual ao do jogo normal. Leva tambem dragoes, vivos ou mortos, que nas garras dele so mordem
 
+#pragma save
+#pragma opt_code_size
+// Uma vez por segundo: ha quanto tempo ninguem toca na taca e no ima?
+static void CountIdle()
+{
+	g_Wanted = 0;
+	u8* idle = g_Idle;
+	for (u8 id = OBJ_MAGNET; id <= OBJ_CUP; ++id, ++idle)
+	{
+		if (g_BatHeld == (i8)id || World_HolderOf(id) != MAX_PLAYERS)
+			*idle = 0;
+		if (*idle < IDLE_TIME)
+			++*idle;
+		else if (g_BatHeld != OBJ_CUP)	// nao a troca pelo ima, que a deixaria la
+			g_Wanted = id;				// a taca antes do ima
+	}
+}
+
+// O que ninguem toca ha um minuto pode estar numa parede: o morcego vai direto ate la
+static void Rescue()
+{
+	Object* const bat = &g_Objects[OBJ_BAT];
+	u8 goal = g_Wanted;
+	if (goal == 0)
+	{
+		g_BatRoom = NONE;
+		return;
+	}
+	const Object* o = Obj(goal);
+	i8 to = o->room;
+	if (bat->room == to)
+	{
+		bat->attr = goal;
+		// Perto da borda, um passo a mais o levaria a sala vizinha
+		if (IsNear((u8)bat->x, (u8)o->x, BAT_SPEED))
+			bat->vx = 0;
+		if (IsNear((u8)bat->y, (u8)o->y, BAT_SPEED))
+			bat->vy = 0;
+		return;
+	}
+	if (bat->room != g_BatRoom)
+	{
+		g_BatRoom = bat->room;
+		g_BatWay = FindWay((u8)g_BatRoom, (u8)to);
+	}
+	if (g_BatWay > 3)
+		return;							// dentro de um castelo
+	bat->attr = BAT_SEARCH;
+	SetCourse(bat, g_BatWay);
+	bat->vx <<= 1;						// BAT_SPEED e o dobro de DRAGON_SPEED
+	bat->vy <<= 1;
+	if (bat->vx)						// pelo meio, porque o alto do labirinto leva a outra sala
+		bat->vy = ((u8)bat->y < 96) ? BAT_SPEED : -BAT_SPEED;
+}
+
+#pragma restore
 static void StepBat()
 {
 	Object* bat = &g_Objects[OBJ_BAT];
 	bool held = (World_HolderOf(OBJ_BAT) != MAX_PLAYERS);
 
 	Object_SteerBat();
+	Rescue();
 	if (bat->vx == 0 && bat->vy == 0 && bat->attr < 0)
 		bat->vy = BAT_SPEED;
 	if (!held)
@@ -975,7 +1071,7 @@ static void StepBat()
 	}
 	if (g_BatHeld != NONE)
 	{
-		Object* o = &g_Objects[(u8)g_BatHeld];
+		Object* o = Obj((u8)g_BatHeld);
 		o->x = bat->x + bat->w + 4;
 		o->y = bat->y;
 		o->room = bat->room;
@@ -989,12 +1085,13 @@ static void StepBat()
 	{
 		if (held)
 			return;					// nas maos de alguem, nao rouba
-		g_Players[victim].held = NONE;
-		g_Players[victim].dropped = id;
+		Who(victim)->held = NONE;
+		Who(victim)->dropped = id;
 	}
 	if (g_BatHeld != NONE)
 		Object_ChangeRoom((u8)g_BatHeld);
 	g_BatHeld = id;
+	g_Wanted = 0;
 	bat->attr = BAT_FLY_TIME;
 }
 
@@ -1008,6 +1105,7 @@ void World_Step(u8 vblanks)
 	while (g_ClockVBlanks >= second)
 	{
 		g_ClockVBlanks -= second;
+		CountIdle();
 		if (g_TimeLeft && --g_TimeLeft == 0)
 		{
 			g_MatchOver = TRUE;

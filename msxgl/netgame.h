@@ -22,6 +22,7 @@
 #define GUARD_SPEED		3
 #define GUARD_TIME		60			// em volta da chave, ate se cansar
 #define BORED_TIME		15			// e sem ligar para ela
+#define IDLE_TIME		60			// taca ou ima sem ninguem tocar: o morcego vai buscar
 #define DRAGON_CALL		5			// lutando ha este tempo, chama os outros
 #define BODY_W			8			// distancia em que dois jogadores se barram
 #define BODY_H			12
@@ -45,7 +46,17 @@ enum PLAYER_FLAGS
 	PF_EATEN	= 0x10,				// na barriga de um dragao, ate renascer
 };
 
-enum SCORES { SCORE_TROPHY = 0, SCORE_KILL, SCORE_DRAGON, SCORE_MAX };
+enum SCORES { SCORE_TROPHY = 0, SCORE_MEDAL, SCORE_KILL, SCORE_DRAGON, SCORE_MAX };	// na ordem em que desempatam
+
+// Medalhas de estilo: uma de cada por partida, para o primeiro que conseguir
+enum MEDALS
+{
+	MEDAL_RIDE = 0,		// voou com o morcego, na barriga de um dragao
+	MEDAL_OUTSOURCED,	// o morcego levou a taca ao castelo dele
+	MEDAL_MAGNET,		// levou para casa a taca que puxou com o ima
+	MEDAL_SLAYER,		// matou os tres dragoes
+	MEDAL_COUNT,
+};
 
 typedef struct
 {
@@ -56,7 +67,7 @@ typedef struct
 	i8  held;
 	u8  epoch;						// muda quando o dono poe o jogador em outro lugar
 	u8  score[SCORE_MAX];
-	u8  wait;						// segundos ate renascer
+	u8  wait;						// segundos ate renascer; logo depois do placar
 	// So no dono
 	i8  dirX, dirY;
 	u8  dropCount;					// vezes que o jogador apertou o botao
@@ -85,6 +96,7 @@ enum EVENTS
 	EV_BACK,			// a voltou
 	EV_PACK,			// dragoes cacando juntos
 	EV_RIDE,			// a, na barriga de um dragao, voa com o morcego
+	EV_MEDAL,			// a ganhou a medalha b
 	EV_COUNT,
 };
 

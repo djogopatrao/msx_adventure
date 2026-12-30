@@ -224,7 +224,7 @@ void Panel_AddText(const c8* text)
 	}
 }
 
-// 1 = jogador a, 2 = jogador b, 3 = dragao b
+// 1 = jogador a, 2 = jogador b, 3 = dragao b, 4 = medalha b
 static const c8* const g_EventText[EV_COUNT] =
 {
 	"\1 KILLED BY \2",
@@ -239,9 +239,11 @@ static const c8* const g_EventText[EV_COUNT] =
 	"\1 IS BACK",
 	"DRAGONS HUNT TOGETHER",
 	"\1 TAKES A FREE RIDE!",
+	"\4 MEDAL FOR \1!",
 };
-static const c8* const g_DragonName[NUM_DRAGONS] = { "YELLOW DRAGON", "GREEN DRAGON", "RED DRAGON" };
-static const u8 g_DragonColor[NUM_DRAGONS] = { COLOR_DARK_YELLOW, COLOR_DARK_GREEN, COLOR_MEDIUM_RED };
+// Os dragoes e, depois deles, as medalhas
+static const c8* const g_ThingName[NUM_DRAGONS + MEDAL_COUNT] = { "YELLOW DRAGON", "GREEN DRAGON", "RED DRAGON", "FREE RIDE", "OUTSOURCED", "MAGNET", "SLAYER" };
+static const u8 g_ThingColor[NUM_DRAGONS + MEDAL_COUNT] = { COLOR_DARK_YELLOW, COLOR_DARK_GREEN, COLOR_MEDIUM_RED, COLOR_MEDIUM_RED, COLOR_MEDIUM_RED, COLOR_MEDIUM_RED, COLOR_MEDIUM_RED };
 
 void Panel_AddEvent(u8 event, u8 a, u8 b)
 {
@@ -252,10 +254,11 @@ void Panel_AddEvent(u8 event, u8 a, u8 b)
 	while ((c = *src++) != 0)
 	{
 		const c8* name;
-		if (c == 3)
+		if (c == 3 || c == 4)
 		{
-			name = g_DragonName[b];
-			text[n++] = g_DragonColor[b];
+			u8 i = (c == 4) ? NUM_DRAGONS + b : b;
+			name = g_ThingName[i];
+			text[n++] = g_ThingColor[i];
 		}
 		else if (c < 3)
 		{
@@ -320,7 +323,7 @@ void Panel_Init()
 		tile = PlaceRow(x, y, tile);
 		Draw(first, "", 32 - x);
 	}
-	Draw(g_RowTile[HEAD_Y], " CUP KIL DRG", 6);
+	Draw(g_RowTile[HEAD_Y], "  TR M KI DR", 6);
 	VDP_FillVRAM_16K(TILE_LINE, NT(PANEL_X, LOG_Y - 1), PANEL_COLS);
 	VDP_FillVRAM_16K(TILE_LINE, NT(PANEL_X, INPUT_Y - 1), PANEL_COLS);
 	g_ShownTime = 0xFFFF;
@@ -391,8 +394,17 @@ void Panel_Update()
 				out[8] = '0' + now[SCORE_MAX];
 			}
 			else
-				for (u8 i = 0; i < SCORE_MAX; ++i, out += 4)
+				for (u8 i = 0; i < SCORE_MAX; ++i)
+				{
+					if (i == SCORE_MEDAL)		// sao so quatro: um algarismo
+					{
+						*out = '0' + now[i];
+						out += 2;
+						continue;
+					}
 					PutNumber(out, now[i]);
+					out += 3;
+				}
 		}
 		VDP_Poke_16K(present ? TILE_MARK(s) : TILE_EMPTY, NT(PANEL_X, PLAYER_Y + s));
 		Draw(g_RowTile[PLAYER_Y + s], text, PANEL_COLS - 1);

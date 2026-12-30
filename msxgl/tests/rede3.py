@@ -19,7 +19,7 @@ DOS_FILES = os.path.join(os.environ.get('MSXGL_ROOT', os.path.expanduser('~/Docu
 SYM = {n: int(v, 16) for v, n in re.findall(r'\s([0-9A-F]{8})\s+(_\w+)', open(MAP).read())}
 TX_LIST, TX_CREATE, TX_JOIN, TX_START, TX_LEAVE, TX_STATE, TX_MSG = range(1, 8)
 RX_ROOMS, RX_JOINED, RX_REFUSED, RX_PLAYERS, RX_STARTED, RX_CLOSED, RX_STATE, RX_MSG = range(1, 9)
-OBJ, PLAYER, NAME = 13, 23, 10
+OBJ, PLAYER, NAME = 13, 24, 10
 ALIVE, PULLED, PROTECT = 2, 4, 8
 KEY, SWORD, MAGNET, BRIDGE, CUP, DRAGON, BAT, DOOR = 0, 3, 4, 6, 5, 7, 10, 11
 
@@ -119,8 +119,8 @@ class Machine:
     # copia do mundo neste MSX
     def player(self, s):
         b = self.read(SYM['_g_Players'] + PLAYER * s, PLAYER)
-        d = dict(zip(('flags', 'room', 'x', 'y', 'held', 'epoch', 'cup', 'kills', 'dragons', 'wait'),
-                     struct.unpack_from('<BBhhbBBBBB', b)))
+        d = dict(zip(('flags', 'room', 'x', 'y', 'held', 'epoch', 'cup', 'medals', 'kills', 'dragons', 'wait'),
+                     struct.unpack_from('<BBhhbBBBBBB', b)))
         d['alive'] = bool(d['flags'] & ALIVE)
         return d
 
@@ -395,7 +395,7 @@ def quiet(net):
 def give(net, s, o, dx=8, dy=0):
     """Poe o objeto nas maos do jogador (-1 = tira)."""
     h, a = net.m[0], SYM['_g_Players'] + PLAYER * s
-    h.write(a + 16, struct.pack('<hhb', dx, dy, -1))
+    h.write(a + 17, struct.pack('<hhb', dx, dy, -1))
     h.write(a + 6, struct.pack('b', o))
 
 
@@ -1019,11 +1019,73 @@ def t_carona(net):
         if len(places) == 12:
             shot(net, 'carona')
     check('a mensagem, nos tres', said(net, 'BIA TAKES A FREE RIDE!'), h.panel())
-    check('uma vez so', all(painel.log(m.panel()).count('FREE RIDE') == 1 for m in net.m), h.panel())
+    check('e a medalha', said(net, 'FREE RIDE MEDAL FOR BIA!') and all(m.player(1)['medals'] == 1 for m in net.m), h.panel())
+    check('uma vez so', all(painel.log(m.panel()).count('TAKES A FREE RIDE') == 1 for m in net.m), h.panel())
     check('os tres o veem na barriga, no ar (%d lugares)' % len(places), all(inside) and len(places) > 20, (inside, places))
     check('renasce no castelo', soon(net, lambda: b.me()[0] == 27), b.me())
     check('e o morcego segue com o dragao', held() == DRAGON and together(), (held(), h.obj(DRAGON), h.obj(BAT)))
     quiet(net)
+
+
+def t_medalhas(net):
+    """Cada medalha e so do primeiro; e so desempata as tacas."""
+    h, c = net.m[0], net.m[2]
+    medals = lambda: [h.player(i)['medals'] for i in range(3)]
+    cups = lambda: [h.player(i)['cup'] for i in range(3)]
+    before = medals()
+    for s, room in ((1, 27), (0, 0)):           # o morcego leva a taca a dois castelos
+        n = cups()[s]
+        h.setobj(BAT, room, 60, 100, -30000); h.setobj(CUP, room, 76, 100); h.write(SYM['_g_BatHeld'], [CUP])
+        net.until('ponto pelo morcego', lambda: cups()[s] > n, 60)
+        net.run(6); h.write(SYM['_g_BatHeld'], [255]); quiet(net)
+    check('OUTSOURCED: so o primeiro', medals() == [before[0], before[1] + 1, before[2]], (before, medals()))
+    check('com a mensagem', said(net, 'OUTSOURCED MEDAL FOR BIA!'), h.panel())
+    # a taca puxada pelo ima vem ate a mao, e vai para casa
+    h.setobj(MAGNET, 24, 84, 90); give(net, 0, MAGNET); h.setobj(CUP, 24, 120, 90)
+    net.until('taca puxada', lambda: h.player(0)['held'] == CUP, 300)
+    h.put(0, 76, 150)
+    check('MAGNET: a taca que o ima trouxe', said(net, 'MAGNET MEDAL FOR ANA!') and medals()[0] == before[0] + 1, (medals(), h.panel()))
+    quiet(net)
+    # os tres dragoes
+    h.setobj(SWORD, 2, 84, 90); give(net, 2, SWORD)
+    for d in range(3):
+        check('SLAYER: ainda nao, com %d' % d, medals()[2] == before[2], medals())
+        h.write(SYM['_g_DragonTimer'] + 2 * d, [0, 0]); h.setobj(DRAGON + d, 2, 84, 88, 0)
+        net.until('dragao morto', lambda: h.obj(DRAGON + d)['attr'] == -1, 60)
+        net.run(8)
+    check('SLAYER: os tres dragoes', said(net, 'SLAYER MEDAL FOR CAIO!') and medals()[2] == before[2] + 1, (medals(), h.panel()))
+    check('medalhas iguais nos tres', soon(net, lambda: same(net, lambda m: [m.player(i)['medals'] for i in range(3)])), medals())
+    print('\n'.join('    |%s|' % l for l in c.panel()[2:6]))
+    check('e no placar', soon(net, lambda: c.panel()[5][15] == '1'), c.panel()[5])
+    quiet(net)
+
+
+def t_resgate(net):
+    """A taca que ninguem toca por um minuto: o morcego vai direto busca-la, mesmo numa parede."""
+    h = net.m[0]
+    held = lambda: struct.unpack('b', h.read(SYM['_g_BatHeld'], 1))[0]
+    give(net, 1, MAGNET); net.run(60)           # so a taca fica esquecida
+    # o ultimo quadro de cada borda, onde ele poderia passar para a sala vizinha
+    for room, x, y in ((12, 1, 90), (12, 158, 100), (13, 82, 183)):
+        h.write(SYM['_g_BatHeld'], [255]); h.write(SYM['_g_Idle'] + 1, [60])
+        h.setobj(CUP, room, x, y); h.setobj(BAT, 10, 60, 90, -30000)
+        t0 = net.now
+        while held() != CUP and net.now - t0 < 20 * 60:
+            net.run(6)
+        check('na borda, em (%d, %d): %.1f s' % (x, y, (net.now - t0) / 60), held() == CUP, (h.obj(BAT), h.obj(CUP)))
+    h.write(SYM['_g_BatHeld'], [255])
+    h.setobj(CUP, 12, 94, 1); h.setobj(BAT, 23, 60, 90, -30000); h.write(SYM['_g_Idle'] + 1, [0])
+    t0, seen = net.now, []
+    while held() != CUP and net.now - t0 < 100 * 60:
+        net.run(20)
+        room = h.obj(BAT)['room']
+        if net.now - t0 > 59 * 60 and (not seen or seen[-1] != room):
+            seen.append(room)
+    s = (net.now - t0) / 60
+    check('pega a taca em %.0f s, pelas salas %s' % (s, seen), held() == CUP and 55 < s < 90, (s, h.obj(BAT), h.obj(CUP)))
+    net.run(200)
+    check('e a leva embora', held() == CUP and (h.obj(CUP)['room'], h.obj(CUP)['x']) != (12, 94), h.obj(CUP))
+    h.write(SYM['_g_BatHeld'], [255]); quiet(net)
 
 
 def t_contagem(net):

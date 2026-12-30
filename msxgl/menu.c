@@ -318,7 +318,7 @@ bool Menu_Network()
 }
 
 //-----------------------------------------------------------------------------
-// Tacas decidem; depois, jogadores e dragoes mortos
+// Tacas decidem; depois, medalhas, jogadores e dragoes mortos
 static bool IsBetter(const Player* a, const Player* b)
 {
 	for (u8 i = 0; i < SCORE_MAX; ++i)
@@ -349,7 +349,7 @@ void Menu_Results()
 		}
 		order[i] = s;
 	}
-	Text_Print(LEFT + 7, 5, "TROPHY KILL DRG");
+	Text_Print(LEFT + 7, 5, "TROPHY MEDAL KILL DRG");
 	for (u8 i = 0; i < MAX_PLAYERS; ++i)
 	{
 		u8 s = order[i], y = 7 + i * 2;
@@ -359,8 +359,9 @@ void Menu_Results()
 		VDP_Poke_16K(TILE_MARK(s), VDP_G1_ADDR_NT + y * 32 + LEFT);
 		Text_Print(LEFT + 1, y, Link_GetName(s));
 		Text_PrintNumber(LEFT + 8, y, p->score[SCORE_TROPHY]);
-		Text_PrintNumber(LEFT + 11, y, p->score[SCORE_KILL]);
-		Text_PrintNumber(LEFT + 13, y, p->score[SCORE_DRAGON]);
+		Text_PrintNumber(LEFT + 11, y, p->score[SCORE_MEDAL]);
+		Text_PrintNumber(LEFT + 14, y, p->score[SCORE_KILL]);
+		Text_PrintNumber(LEFT + 16, y, p->score[SCORE_DRAGON]);
 	}
 	if (g_MatchOver)
 	{

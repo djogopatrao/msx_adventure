@@ -7,7 +7,7 @@
 
 // Estado: cabecalho, jogadores e objetos
 #define ST_HEADER		5
-#define ST_PLAYER		10
+#define ST_PLAYER		11
 #define ST_SIZE			(ST_HEADER + MAX_PLAYERS * ST_PLAYER + NUM_MOVING * 3 + NUM_DRAGONS)
 
 Player	g_Players[MAX_PLAYERS];
@@ -79,7 +79,7 @@ static void OnMessage(u8 from, const u8* data, u8 size)
 		Panel_AddText(text);
 	}
 	else if (data[0] == MSG_EVENT && size >= 4
-		&& data[1] < EV_COUNT && data[2] < MAX_PLAYERS && data[3] < MAX_PLAYERS)
+		&& data[1] < EV_COUNT && data[2] < MAX_PLAYERS && data[3] < (data[1] == EV_MEDAL ? MEDAL_COUNT : MAX_PLAYERS))
 	{
 		u8 event = data[1];
 		Panel_AddEvent(event, data[2], data[3]);
@@ -394,10 +394,8 @@ static void PackState()
 		*d++ = PACK_Y(p->y);
 		*d++ = (u8)(p->held + 1);
 		*d++ = p->epoch;
-		*d++ = p->score[0];
-		*d++ = p->score[1];
-		*d++ = p->score[2];
-		*d++ = p->wait;
+		Mem_Copy(p->score, d, SCORE_MAX + 1);		// e wait
+		d += SCORE_MAX + 1;
 	}
 	const Object* o = g_Objects;
 	for (u8 i = 0; i < NUM_MOVING; ++i, ++o)
@@ -445,10 +443,7 @@ static void UnpackState(const u8* d, u8 size)
 		p->y = UNPACK_Y(d[3]);
 		p->held = (d[4] <= NUM_MOVING) ? (i8)d[4] - 1 : NONE;
 		p->epoch = d[5];
-		p->score[0] = d[6];
-		p->score[1] = d[7];
-		p->score[2] = d[8];
-		p->wait = d[9];
+		Mem_Copy(d + 6, p->score, SCORE_MAX + 1);
 		d += ST_PLAYER;
 	}
 	Object* o = g_Objects;
