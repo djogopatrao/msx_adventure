@@ -65,7 +65,11 @@ void Object_Show(u8 id, i16 x, i16 y)
 	u8 step = (y == SPRITE_HIDE_Y) ? 0 : 16;		// escondido, todas as partes ficam nesse y
 	u8 layer = id + 1, next = 9;
 
+#if (ADV_LEVEL)
+	if (id >= OBJ_PORTAL && id != OBJ_DOOR_GREEN)	// a chave verde fica na camada 24
+#else
 	if (id >= OBJ_PORTAL)
+#endif
 	{
 		layer = (id <= OBJ_DOT) ? 13 : 5 + id;
 		h = 0;
@@ -114,8 +118,15 @@ void Object_ShowAll()
 {
 	bool hasDoor = FALSE;
 	g_Attracted = NONE;
+#if (ADV_LEVEL)
+	for (u8 i = 0; i <= OBJ_DOOR_GREEN; ++i)
+	{
+		if (i == OBJ_PORTAL3 + 1)
+			i = OBJ_KEY_GREEN;			// o 18 nao aparece
+#else
 	for (u8 i = 0; i <= OBJ_PORTAL3; ++i)
 	{
+#endif
 		bool here = (g_Objects[i].room == (i8)g_PlayerRoom);
 		if (IS_DOOR(i))
 		{
@@ -126,6 +137,10 @@ void Object_ShowAll()
 		}
 		else if (here && i <= OBJ_BRIDGE && i != OBJ_MAGNET && (i8)i != g_Held)
 			g_Attracted = i;
+#if (ADV_LEVEL)
+		else if (here && i == OBJ_KEY_GREEN && (i8)i != g_Held)
+			g_Attracted = i;
+#endif
 		Object_ShowInRoom(i);
 	}
 	if (!hasDoor)
@@ -233,7 +248,7 @@ void Object_UpdateDragonPriority()
 void Object_UpdateMagnetPriority()
 {
 	g_Attracted = NONE;
-	for (u8 j = 0; j < NUM_PREFS; ++j)
+	for (u8 j = 0; j < NUM_MAGNET; ++j)
 	{
 		i8 id = g_MagnetPref[j];
 		if (g_Objects[id].room == g_Objects[OBJ_MAGNET].room && id != g_Held && id != g_BatHeld)
@@ -402,11 +417,15 @@ void Object_MoveDragons()
 // Devolve quantos achou.
 static u8 ChooseBatTarget(Object* bat)
 {
-	u8 found[OBJ_BAT];
+	u8 found[OBJ_BAT + ADV_LEVEL];
 	u8 count = 0;
 	for (u8 i = 0; i < OBJ_BAT; ++i)
 		if (g_Objects[i].room == bat->room && (i8)i != g_BatHeld)
 			found[count++] = i;
+#if (ADV_LEVEL)
+	if (g_Objects[OBJ_KEY_GREEN].room == bat->room && g_BatHeld != OBJ_KEY_GREEN)
+		found[count++] = OBJ_KEY_GREEN;
+#endif
 	bat->attr = count ? found[Math_GetRandom8() % count] : BAT_SEARCH;
 	return count;
 }

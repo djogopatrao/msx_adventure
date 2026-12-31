@@ -4,9 +4,9 @@ const $ = id => document.getElementById(id), W = 20, H = 24, GX = 124, GY = 140,
 const SIDES = ['n', 'e', 's', 'w'], BACK = { n: 's', s: 'n', e: 'w', w: 'e' }, SIDE = { n: 'north', e: 'east', s: 'south', w: 'west' }, STEP = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] };
 const PAL = ['#000000', '#000000', '#21c842', '#5edc78', '#5455ed', '#7d76fc', '#d4524d', '#42ebf5', '#fc5554', '#ff7978', '#d4c154', '#e6ce80', '#21b03b', '#c95bba', '#cccccc', '#ffffff'];
 const CNAME = ['', 'black', 'green', 'light green', 'dark blue', 'light blue', 'dark red', 'cyan', 'red', 'light red', 'dark yellow', 'light yellow', 'dark green', 'magenta', 'grey (same as the floor: hidden walls)', 'white'];
-const ONAME = ['Yellow key', 'White key', 'Black key', 'Sword', 'Magnet', 'Trophy', 'Bridge', 'Dragon 1', 'Dragon 2', 'Dragon 3', 'Bat', '', '', '', 'Portal', 'Grey dot', 'Portal 2', 'Portal 3'];
+const ONAME = ['Yellow key', 'White key', 'Black key', 'Sword', 'Magnet', 'Trophy', 'Bridge', 'Dragon 1', 'Dragon 2', 'Dragon 3', 'Bat', '', '', '', 'Portal', 'Grey dot', 'Portal 2', 'Portal 3', '', 'Green key', ''];
 const ONOTE = { 7: 'guards the trophy, flees the yellow key', 8: 'guards trophy, magnet, bridge, black key', 9: 'guards the trophy, fastest bite', 14: 'only decoration', 15: 'does nothing; in room 4 it opens the side walls', 16: 'only decoration', 17: 'only decoration' };
-const LOCK = ['yellow', 'white', 'black'], KINDS = [0, 1, 2, 3, 4, 5, 15], NO_ROOM = null;
+const LOCK = ['yellow', 'white', 'black', 'green'], KEYS = [0, 1, 2, 19], KINDS = [0, 1, 2, 19, 3, 4, 5, 15], ORDER = [0, 1, 2, 19, 3, 4, 5, 6, 7, 8, 9, 10, 14, 15, 16, 17], NO_ROOM = null;
 const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), TILES = bytes(GAME.tiles), SPR = bytes(GAME.sprites);
 let L, sel = 1, tool = 'plot', obj = null, past = [], future = [], problems = [], shown = null;
 const clone = o => JSON.parse(JSON.stringify(o)), room = id => L.rooms.find(r => r.id === id), wall = t => t > 127;
@@ -44,8 +44,9 @@ function arrange(l) {
 	l.rooms.forEach(r => { const p = pos.get(r.id); r.pos = [p[0] - mx, p[1] - my]; });
 }
 function load(l) {
-	if (!l || l.format !== 'msx-adventure-level' || !Array.isArray(l.rooms) || !Array.isArray(l.objects) || l.objects.length !== 19 || !l.rooms.every(r => r.tiles && r.tiles.length === W * H && r.exits)) throw Error('This file is not a level saved by this editor.');
-	L = clone(l); if (!L.rooms.every(r => r.pos)) arrange(L);
+	if (!l || l.format !== 'msx-adventure-level' || !Array.isArray(l.rooms) || !Array.isArray(l.objects) || ![19, 21].includes(l.objects.length) || !l.rooms.every(r => r.tiles && r.tiles.length === W * H && r.exits)) throw Error('This file is not a level saved by this editor.');
+	L = clone(l); while (L.objects.length < 21) L.objects.push(clone(GAME.levels[0].objects[L.objects.length]));      // fase de antes da chave verde
+	if (!L.rooms.every(r => r.pos)) arrange(L);
 	sel = room(1) ? 1 : L.rooms[0].id; obj = null; shown = null; draw();
 }
 function mark() { past.push(JSON.stringify(L)); if (past.length > 150) past.shift(); future = []; }     // antes de cada mudanca
@@ -83,10 +84,10 @@ function check() {
 	for (const r of L.rooms) if (r.castle) {
 		if (!room(r.castle.inside)) add('error', r.id, `Castle ${r.id}: its gate leads to a room that does not exist.`);
 		else if (room(r.castle.inside).exits.s !== r.id) add('error', r.castle.inside, `Room ${r.castle.inside}: its south side must lead to castle ${r.id}.`, [], 's');
-		if (L.objects[r.castle.key].room === NO_ROOM) add('error', r.id, `Castle ${r.id}: the ${LOCK[r.castle.key]} key is not placed, so it cannot be opened.`);
+		if (L.objects[KEYS[r.castle.key]].room === NO_ROOM) add('error', r.id, `Castle ${r.id}: the ${LOCK[r.castle.key]} key is not placed, so it cannot be opened.`);
 	}
 	L.objects.forEach((o, i) => {
-		const r = o.room !== NO_ROOM && room(o.room); if (!r || i === 6 || (i > 10 && i !== 15)) return;       // a ponte pode cobrir paredes
+		const r = o.room !== NO_ROOM && room(o.room); if (!r || i === 6 || (i > 10 && i !== 15 && i !== 19)) return;       // a ponte pode cobrir paredes
 		let free = 0; for (let y = o.y >> 3; y <= (o.y + o.h - 1) >> 3; y++) for (let x = o.x >> 3; x <= (o.x + o.w - 1) >> 3; x++) free += x < W && y < H && !wall(r.tiles[y * W + x]);
 		if (!free) add('warn', r.id, `${nameOf(i)} in room ${r.id} is inside a wall.`);
 	});
@@ -148,7 +149,7 @@ function draw() {
 	swatches($('colors'), r.color, c => act(() => { r.color = c; }), [(() => { const b = document.createElement('button'); b.className = 'sw dark'; b.textContent = 'Invisible maze'; b.title = 'Players see only the walls around them'; b.setAttribute('aria-pressed', r.dark); b.onclick = () => act(() => { r.dark = !r.dark; }); return b; })()]);
 	const list = [['', 'nowhere'], ...L.rooms.map(q => [q.id, 'room ' + label(q)]).sort((a, b) => a[0] - b[0])];
 	$('exits').replaceChildren(...['n', 's', 'w', 'e'].flatMap(s => { const l = document.createElement('label'), e = document.createElement('select'); l.textContent = SIDE[s][0].toUpperCase() + SIDE[s].slice(1); l.htmlFor = e.id = 'exit-' + s; options(e, list, r.exits[s]); e.disabled = !!r.castle && s === 'n'; e.onchange = () => act(() => setExit(r, s, e.value === '' ? NO_ROOM : +e.value, $('both').checked)); return [l, e]; }));
-	$('objs').replaceChildren(...ONAME.flatMap((n, i) => { if (!n || (i > 13 && i !== 15 && L.objects[i].room === NO_ROOM)) return []; const o = L.objects[i], d = document.createElement('div'), t = document.createElement('div'), s = document.createElement('small'), b = document.createElement('button'); d.className = 'obj' + (i === obj ? ' sel' : ''); d.dataset.id = i; d.tabIndex = 0; t.textContent = nameOf(i); s.textContent = (o.room === NO_ROOM ? 'not placed' : 'room ' + o.room) + (ONOTE[i] ? '; ' + ONOTE[i] : ''); t.append(s); b.textContent = '×'; b.title = 'Take out'; b.setAttribute('aria-label', 'Take out ' + nameOf(i)); b.disabled = o.room === NO_ROOM; b.onclick = e => { e.stopPropagation(); act(() => { o.room = NO_ROOM; }); }; d.onclick = () => { obj = obj === i ? null : i; if (obj !== null && o.room !== NO_ROOM) sel = o.room; draw(); }; d.onkeydown = e => { if (e.key === 'Enter') d.onclick(); }; d.append(icon(i), t, b); return [d]; }));
+	$('objs').replaceChildren(...ORDER.flatMap(i => { if ((i > 13 && i !== 15 && i !== 19 && L.objects[i].room === NO_ROOM)) return []; const o = L.objects[i], d = document.createElement('div'), t = document.createElement('div'), s = document.createElement('small'), b = document.createElement('button'); d.className = 'obj' + (i === obj ? ' sel' : ''); d.dataset.id = i; d.tabIndex = 0; t.textContent = nameOf(i); s.textContent = (o.room === NO_ROOM ? 'not placed' : 'room ' + o.room) + (ONOTE[i] ? '; ' + ONOTE[i] : ''); t.append(s); b.textContent = '×'; b.title = 'Take out'; b.setAttribute('aria-label', 'Take out ' + nameOf(i)); b.disabled = o.room === NO_ROOM; b.onclick = e => { e.stopPropagation(); act(() => { o.room = NO_ROOM; }); }; d.onclick = () => { obj = obj === i ? null : i; if (obj !== null && o.room !== NO_ROOM) sel = o.room; draw(); }; d.onkeydown = e => { if (e.key === 'Enter') d.onclick(); }; d.append(icon(i), t, b); return [d]; }));
 	const o = obj === null ? null : L.objects[obj]; $('ocolors').hidden = !o; if (o) swatches($('ocolors'), o.color, c => act(() => { o.color = c; })); $('edititem').disabled = !o || !KINDS.includes(obj); $('orig').disabled = !o || !o.custom;
 	const items = problems.map(p => { const li = document.createElement('li'); li.className = p.level; li.textContent = p.text; li.tabIndex = 0; li.onclick = () => { shown = p; if (p.room !== null && room(p.room)) { sel = p.room; obj = null; } draw(); reveal(); }; li.onkeydown = e => { if (e.key === 'Enter') li.onclick(); }; return li; });
 	if (!errors.length) { const li = document.createElement('li'); li.className = 'good'; li.textContent = 'Every exit matches the room it leads to.'; items.unshift(li); } $('checks').replaceChildren(...items);
@@ -228,8 +229,8 @@ $('del').onclick = () => act(() => { const id = sel; L.rooms = L.rooms.filter(r 
 
 // ------------------------------------------------------------------ castelo
 $('castle').onclick = () => {
-	const r = room(sel), used = L.rooms.filter(q => q.castle && q !== r).map(q => q.castle.key), keys = [0, 1, 2].filter(k => !used.includes(k)); if (!keys.length) { alert('The game has three locks, and all are used.'); return; }
-	options($('ckey'), keys.map(k => [k, nameOf(k).toLowerCase()]), r.castle ? r.castle.key : keys[0]);
+	const r = room(sel), used = L.rooms.filter(q => q.castle && q !== r).map(q => q.castle.key), keys = [0, 1, 2, 3].filter(k => !used.includes(k)); if (!keys.length) { alert('There are four locks, and all are used.'); return; }
+	options($('ckey'), keys.map(k => [k, nameOf(KEYS[k]).toLowerCase()]), r.castle ? r.castle.key : keys[0]);
 	options($('cin'), [['new', 'a new room'], ...L.rooms.filter(q => q !== r && !q.castle && !L.rooms.some(c => c !== r && c.castle && c.castle.inside === q.id)).map(q => [q.id, 'room ' + label(q)])], r.castle ? r.castle.inside : 'new');
 	$('crem').hidden = !r.castle; $('cok').textContent = r.castle ? 'Change castle' : 'Place castle'; $('dcastle').returnValue = ''; $('dcastle').showModal();
 };
@@ -246,7 +247,7 @@ function box() { let w = 0, h = 0; art.forEach((l, y) => l.forEach((v, x) => { i
 function drawArt() { const c = $('pix').getContext('2d'), k = 14; c.fillStyle = PAL[14]; c.fillRect(0, 0, 224, 224); c.fillStyle = PAL[editing !== null && L.objects[editing].color || 1]; art.forEach((l, y) => l.forEach((v, x) => { if (v) c.fillRect(x * k, y * k, k, k); })); c.strokeStyle = '#0002'; for (let i = 0; i <= 16; i++) { c.strokeRect(i * k, 0, 0, 224); c.strokeRect(0, i * k, 224, 0); } const [w, h] = box(); c.strokeStyle = '#d00'; c.setLineDash([5, 4]); c.strokeRect(1, 1, w * k - 2, h * k - 2); c.setLineDash([]); }
 const look = i => { const o = L.objects[i]; return Array.from({ length: 16 }, (_, y) => Array.from({ length: 16 }, (_, x) => o.custom ? o.custom.rows[y][x] === '#' : !!(SPR[o.sprite * 32 + (x > 7 ? 16 : 0) + y] & 0x80 >> (x & 7)))); };
 function itemDialog(i) {
-	editing = i; const names = { 0: 'opens the yellow lock', 1: 'opens the white lock', 2: 'opens the black lock', 3: 'the sword: kills dragons', 4: 'the magnet: pulls items', 5: 'the trophy: wins the game', 15: 'nothing: it can only be carried' };
+	editing = i; const names = { 0: 'opens the yellow lock', 1: 'opens the white lock', 2: 'opens the black lock', 19: 'opens the green lock', 3: 'the sword: kills dragons', 4: 'the magnet: pulls items', 5: 'the trophy: wins the game', 15: 'nothing: it can only be carried' };
 	options($('ibase'), KINDS.map(k => [k, names[k]]), i === null ? 15 : i); $('ibase').disabled = i !== null; $('ihead').textContent = i === null ? 'New item' : 'Redraw item'; $('iname').value = i === null ? '' : nameOf(i); art = i === null ? Array.from({ length: 16 }, () => Array(16).fill(false)) : look(i); drawArt(); $('ditem').returnValue = ''; $('ditem').showModal();
 }
 $('newitem').onclick = () => itemDialog(null); $('edititem').onclick = () => itemDialog(obj); $('iclear').onclick = () => { art = art.map(l => l.map(() => false)); drawArt(); };

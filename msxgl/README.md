@@ -51,7 +51,7 @@ criada recebe dois robôs (`bots.c`), para treinar.
 
 - Quem cria a sala roda as regras (`world.c`). A cada passo recebe 6 bytes de cada convidado (sala,
   posição, direção, botão), se mudaram, e manda 74 bytes a cada um. Estados podem se perder; mensagens, não.
-- A cor e o castelo de cada um são sorteados quando a sala é criada; a sala já os mostra. Quem cria a sala não tem cor fixa.
+- A cor e o castelo de cada um são sorteados quando quem criou a sala começa a partida, com todos já nela. Quem cria a sala não tem cor fixa.
 - Cada um começa na frente do seu castelo e entra nele sem chave; os outros precisam dela.
 - O mapa é o do jogo 2 com as trocas de `g_NetMap` (`adventure.c`): dentro dos castelos branco e preto há só uma câmara
   vazia; há uma sala nova (8, a R do `docs/map.txt`) entre a frente do castelo preto e a 13; e o labirinto que ficava atrás
@@ -138,7 +138,7 @@ sala a que ele leva. À direita ficam as conferências e os objetos: escolha um,
 
 O editor confere bloco a bloco se cada abertura encontra outra na sala vizinha; clique no aviso para ver onde está o erro.
 `New from…` começa de um mapa que já existe. O que os limites do jogo fixam: a partida começa na sala 1, a taça ganha na
-sala 0, são até 32 salas e três castelos (um por chave).
+sala 0, são até 32 salas e quatro castelos (um por chave). A chave e a fechadura verdes só existem nas fases do editor.
 
     tools/editor/build_level.py fase.json   # out/levels/NOME/adventure.rom; a fase entra no lugar do jogo 1
     tests/editor.py                         # desenha uma fase, compila e joga até ganhar

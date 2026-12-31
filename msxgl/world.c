@@ -16,6 +16,7 @@ static const u8 g_CupSpots[] =
 	8, 76, 153,		12, 76, 153,	13, 76, 153,	// no corredor de quem vem do castelo preto (R, H e I do docs/map.txt)
 	9, 88, 153,		10, 112, 25,	11, 16, 153,	// E, F e G: equilibram os castelos (ver o repositorio netadventure-balancing)
 	16, 36, 153,									// na 16, o lugar da tabela e uma parede
+	17, 20, 25,										// na 17, uma camara fechada
 };
 
 #define FORM_POINTS		16

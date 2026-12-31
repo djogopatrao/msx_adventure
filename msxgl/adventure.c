@@ -191,10 +191,14 @@ static void NewLife()
 // Pega objetos e esbarra em dragoes (BASIC 2100)
 static void TouchObjects()
 {
-	for (u8 i = 0; i <= OBJ_DOT; ++i)
+	for (u8 i = 0; i <= LAST_KEY; ++i)
 	{
 		if (i == OBJ_DOOR)
 			i = OBJ_DOT;				// pula as portas e o portal
+#if (ADV_LEVEL)
+		else if (i == OBJ_DOT + 1)
+			i = OBJ_KEY_GREEN;
+#endif
 		if (!Object_Collide(NONE, i) || (i8)i == g_Held)
 			continue;
 		if (IS_DRAGON(i))
@@ -457,8 +461,12 @@ static void ChangePlayerRoom()
 // Entra nas portas abertas; a chave certa abre as fechadas (BASIC 1500)
 static void CheckDoors()
 {
-	for (u8 i = OBJ_DOOR; i <= OBJ_DOOR_LAST; ++i)
+	for (u8 i = OBJ_DOOR; i <= LAST_DOOR; ++i)
 	{
+#if (ADV_LEVEL)
+		if (i == OBJ_DOOR_LAST + 1)
+			i = OBJ_DOOR_GREEN;
+#endif
 		Object* door = &g_Objects[i];
 		if (door->room != (i8)g_PlayerRoom)
 			continue;
@@ -472,7 +480,7 @@ static void CheckDoors()
 				return;
 			}
 		}
-		else if (Object_Collide(i - OBJ_DOOR, i))
+		else if (Object_Collide(KEY_OF(i), i))
 		{
 			g_Rooms[g_PlayerRoom].flags &= ~ROOM_CLOSED;
 			door->attr |= DOOR_OPEN;
@@ -753,14 +761,15 @@ static const u8 g_NetMap[] =
 	ROOM_BYTE(7, R_LAYOUT), EXIT_SOUTH,		ROOM_BYTE(7, R_COLOR), COLOR_BLACK,
 	ROOM_BYTE(7, R_NORTH), 7,				ROOM_BYTE(7, R_EAST), 7,				ROOM_BYTE(7, R_WEST), 7,
 	// Sala 8 (R no docs/map.txt), entre a frente do castelo preto e a 13
-	ROOM_BYTE(8, R_LAYOUT), EXIT_NORTH | EXIT_SOUTH,
+	ROOM_BYTE(8, R_LAYOUT), EXIT_NORTH | EXIT_SOUTH,	ROOM_BYTE(8, R_COLOR), COLOR_BLACK,
 	ROOM_BYTE(8, R_NORTH), 6,				ROOM_BYTE(8, R_SOUTH), 13,
 	ROOM_BYTE(8, R_EAST), 8,				ROOM_BYTE(8, R_WEST), 17,
 	ROOM_BYTE(6, R_SOUTH), 8,				ROOM_BYTE(13, R_NORTH), 8,
 	// O labirinto que ficava atras do castelo preto liga a 8 a 23, perto do branco (ver Room_Next).
-	// A porta antiga, embaixo da 14, cai no alto da 8
+	// De cima para baixo: 15, 14, 16 e 17, que e fechada embaixo
 	ROOM_BYTE(17, R_EAST), 8,				ROOM_BYTE(15, R_WEST), 23,
-	ROOM_BYTE(23, R_EAST), 15,				ROOM_BYTE(14, R_SOUTH), 8,
+	ROOM_BYTE(23, R_EAST), 15,				ROOM_BYTE(14, R_SOUTH), 16,
+	ROOM_BYTE(16, R_NORTH), 14,				ROOM_BYTE(17, R_SOUTH), 17,
 };
 
 void Game_LoadNetLevel()
@@ -772,6 +781,8 @@ void Game_LoadNetLevel()
 		u8 at = *p++;
 		((u8*)g_Rooms)[at] = *p++;
 	}
+	g_Objects[OBJ_DRAGON + 1].x = 132;		// o verde
+	g_Objects[OBJ_DRAGON + 1].y = 76;
 }
 void Player_ReadInput() { ReadInput(); }
 bool Player_IsTrigger() { return g_Trigger; }

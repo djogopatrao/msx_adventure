@@ -220,10 +220,22 @@ u8 Room_Next(u8 to, u8 from, u8 y)
 }
 
 #if (ADV_DOS)
-// Na rede, 4 linhas de uma coluna mudam nestas salas
+// Na rede, 4 linhas de uma coluna mudam nestas salas, e o pe da 14 e da 17
 static void PatchMap()
 {
 	u8 room = g_PlayerRoom, tile = TILE_EMPTY;
+	if (room == 14 || room == 17)
+	{
+		// A 14 desce para a 16 por duas passagens, como as do alto da 16; a 17 e fechada
+		u8* row = &g_Map[(MAP_H - 2) * MAP_W];
+		for (u8 x = 0; x < MAP_W; ++x)
+		{
+			u8 t = (room == 14 && (x == 4 || x == 5 || x == 14 || x == 15)) ? TILE_EMPTY : TILE_WALL;
+			if (room == 14)
+				row[x] = t;
+			row[x + MAP_W] = t;			// da 17, so a ultima linha
+		}
+	}
 	u8* p = &g_Map[10 * MAP_W];
 	if (room == 23)					// abre a direita, para a 15
 		p += MAP_W - 1;

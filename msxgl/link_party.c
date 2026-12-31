@@ -17,13 +17,18 @@ static u8 g_State[LINK_STATE_MAX];		// do dono
 static u8 g_Inputs[MAX_PLAYERS - 1][LINK_INPUT_MAX];
 static u8 g_Sizes[MAX_PLAYERS];
 
-// Na rede, o lugar 0 e do dono. A cor de cada lugar vem do sorteio, que vai nas opcoes da sala; a
-// conta desfaz a si mesma, e cada um tem a mesma chance de cada cor.
+// Na rede, o lugar 0 e do dono. O dono sorteia as cores ao comecar a partida, com todos na sala; elas
+// vao nas opcoes, no mesmo pacote que avisa o comeco. Ate la, cada um tem o numero do seu lugar.
+// A conta desfaz a si mesma, e cada um tem a mesma chance de cada cor.
 #define OPTION_COLORS	1
+#define NO_COLORS		0xFF
 static u8 g_Colors;
+static u8 g_Options[NETPARTY_OPTIONS_SIZE];		// do dono; [0] = minutos
 
 static u8 Swap(u8 slot)
 {
+	if (g_Colors == NO_COLORS)
+		return slot;
 	slot = g_Colors - slot;
 	return (slot & 0x80) ? slot + MAX_PLAYERS : slot;
 }
@@ -37,14 +42,12 @@ static void OnParty(u8 event, u8 slot, const u8* data, u8 size)
 	case NETPARTY_EVENT_REFUSED:
 		g_Ended = (slot == NETPARTY_REASON_VERSION) ? LINK_VERSION : LINK_REFUSED;
 		break;
-	case NETPARTY_EVENT_ENTERED:
-		g_Colors = NetParty_GetOptions()[OPTION_COLORS] % MAX_PLAYERS;
-		break;
 	case NETPARTY_EVENT_ENDED:
 		if (slot != NETPARTY_REASON_FINISHED)
 			g_Ended = LINK_CLOSED;
 		break;
 	case NETPARTY_EVENT_START:
+		g_Colors = NetParty_GetOptions()[OPTION_COLORS] % MAX_PLAYERS;
 		Mem_Set(0, g_Sizes, sizeof(g_Sizes));
 		break;
 	case NETPARTY_EVENT_INPUT:
@@ -114,29 +117,24 @@ const LinkRoom* Link_GetRoom(u8 index)
 	return &room;
 }
 
-static u8 g_Minutes;
-
 void Link_Create(const c8* player, const c8* room, u8 minutes)
 {
 	g_Ended = LINK_REFUSED;				// se nao criar
-	g_Minutes = minutes;
-	g_Colors = (u8)(Math_GetRandom8() + (u8)g_JIFFY) % MAX_PLAYERS;
+	g_Options[0] = minutes;
+	g_Colors = NO_COLORS;
 	if (g_Practice)
 	{
 		g_PracticeStatus = LINK_LOBBY;
 		return;
 	}
-	u8 options[NETPARTY_OPTIONS_SIZE];
-	Mem_Set(0, options, sizeof(options));
-	options[0] = minutes;
-	options[OPTION_COLORS] = g_Colors;
 	NetParty_SetName(player);
-	NetParty_Create(room, options);
+	NetParty_Create(room, g_Options);
 }
 
 void Link_Join(const c8* player, u8 id)
 {
 	g_Ended = LINK_REFUSED;
+	g_Colors = NO_COLORS;
 	if (g_Practice)
 		return;
 	NetParty_SetName(player);
@@ -145,10 +143,16 @@ void Link_Join(const c8* player, u8 id)
 
 void Link_Start()
 {
+	u8 colors = (u8)(Math_GetRandom8() + (u8)g_JIFFY) % MAX_PLAYERS;
 	if (g_Practice)
+	{
+		g_Colors = colors;
 		g_PracticeStatus = LINK_PLAYING;
-	else
-		NetParty_Start();
+		return;
+	}
+	g_Options[OPTION_COLORS] = colors;
+	NetParty_SetOptions(g_Options);
+	NetParty_Start();					// daqui vem o NETPARTY_EVENT_START
 }
 
 void Link_Leave()
@@ -178,7 +182,7 @@ const c8* Link_GetName(u8 slot)
 
 u8 Link_GetMinutes()
 {
-	u8 minutes = g_Practice ? g_Minutes : NetParty_GetOptions()[0];
+	u8 minutes = (g_Practice ? g_Options : NetParty_GetOptions())[0];
 	return (minutes == 0 || minutes > 60) ? 60 : minutes;
 }
 

@@ -2,7 +2,8 @@
 //
 // link_party.c usa o network/net_party do MSXgl. link_stub.c e para os testes das regras.
 //
-// O dono da sala roda o jogo. O numero de cada jogador e a sua cor e o seu castelo, sorteados pelo dono. Estados podem se perder (um novo substitui o
+// O dono da sala roda o jogo. O numero de cada jogador e a sua cor e o seu castelo, sorteados pelo dono ao comecar a
+// partida; antes, e so a ordem de chegada. Estados podem se perder (um novo substitui o
 // anterior); mensagens chegam a todos, inclusive a quem mandou, uma vez e em ordem.
 // Quem sai nao volta a mesma partida; quem perde a rede, ou reinicia o MSX, volta.
 #pragma once

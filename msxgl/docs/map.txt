@@ -49,10 +49,10 @@ each one leads to.
   I: right to F, left to G
   J: right to K, left to K
   K: right to J, left to J
-  c: right to f, up to d, down to R, left to e
+  c: right to f, up to d, down to e, left to e
   d: right to e, down to c, left to f
-  e: right to c, up to f, down to f, left to d
-  f: right to d, up to e, down to e, left to c
+  e: right to c, up to c, down to f, left to d
+  f: right to d, up to e, left to c
 
 2. HOW FAR IS EACH ROOM
 
@@ -60,27 +60,27 @@ Seconds of walking from the front of each castle to where the trophy appears, wi
 
   Room  Yellow  White  Black  Closest
   ----  ------  -----  -----  -------
-  A          2      7     18  yellow
+  A          2      7     17  yellow
   C          4      9     19  yellow
-  D          3      5     16  yellow
+  D          3      5     15  yellow
   E          3     10     17  yellow
   F          9     17     10  yellow
   G         11     19     12  yellow
-  H         12     16      7  black
+  H         12     15      7  black
   I         15     13      4  black
-  J          5      6     17  yellow
-  K          8      7     18  white
-  L          9      3     13  white
+  J          5      6     16  yellow
+  K          8      7     17  white
+  L          9      3     12  white
   M          9      2     10  white
-  N         12      5     10  white
-  O          9      7     17  white
-  P          8      8     18  white
-  Q         11     10     19  white
+  N         12      5      9  white
+  O          9      7     16  white
+  P          8      8     17  white
+  Q         11     10     18  white
   R         17     11      2  black
-  c         16      9      6  black
+  c         14      8      6  black
   d         13      6      6  black
-  e         16      9      9  white
-  f         14      7     10  white
+  e         16      9      8  black
+  f         16      9      8  black
   mean      10      9     12
 
 3. THE ROOMS: one character = one block of 8x8 pixels
@@ -697,17 +697,16 @@ The four screens join side by side as drawn. The marks at the two ends:
   h  these two openings join each other, f to d
 
 Leaving by the top or by the bottom leads to the screen written there, in the same column.
-The bottom of c drops the player at the top of R, and there is no way back up.
 It is an invisible maze: the player sees only 3 blocks around.
 
           SCREEN d [15]          SCREEN e [16]          SCREEN c [14]          SCREEN f [17]
-            top: wall              top: to f              top: to d              top: to e
+            top: wall              top: to c              top: to d              top: to e
 
    0   ####################   ####  ########  ####   # # ## # ## # ## # #   ####  ########  ####
    1   ####################   ####  ########  ####   # # ## # ## # ## # #   ####  ########  ####
    2 h          #         #   #         #              #    # ## #    #           #      #       h
    3 h          #         #   #         #              #    # ## #    #           #      #       h
-   4 h          #         #   #         #              #    # ## #    #           #      #       h
+   4 h          #         #   #         #              #    # ## #    #        *  #      #       h
    5 h          #         #   #         #              #    # ## #    #           #      #       h
    6   ######## ######### #   #  ########  #######   ########    ########   #######      #######
    7   ######## ######### #   #  ########  #######   ########    ########   #######      #######
@@ -721,11 +720,11 @@ It is an invisible maze: the player sees only 3 blocks around.
   15   ##  ########  ######   ####  ########  ####   ########    ########   #  ##############  #
   16   ##  ########  ######   ####  ########  ####   ########    ########   #  ##############  #
   17   ##  ########  ######   ####  ########  ####   ########    ########   #  ##############  #
-  18   #   ##   #    ##   #   #     #:::#     #                                #            #  #
-  19   #   ##   #    ##   #   #     #:::#     #                                #            #  #
-  20   #   ##*  #    ##   #   #    *#:::#     #            *                   #  *         #  #
-  21   #   ##   #    ##   #   #     #:::#     #                                #            #  #
-  22   # # ## # ## # ## # #   ####  ########  ####   ########    ########   ####            ####
-  23   # # ## # ## # ## # #   ####  ########  ####   ########    ########   ####            ####
+  18   #   ##   #    ##   #   #     #:::#     #                                #::::::::::::#  #
+  19   #   ##   #    ##   #   #     #:::#     #                                #::::::::::::#  #
+  20   #   ##*  #    ##   #   #    *#:::#     #            *                   #::::::::::::#  #
+  21   #   ##   #    ##   #   #     #:::#     #                                #::::::::::::#  #
+  22   # # ## # ## # ## # #   ####  ########  ####   ####  ########  ####   ####::::::::::::####
+  23   # # ## # ## # ## # #   ####  ########  ####   ####  ########  ####   ####################
 
-           bottom: to c           bottom: to f           bottom: to R           bottom: to e
+           bottom: to c           bottom: to f           bottom: to e           bottom: wall

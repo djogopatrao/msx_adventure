@@ -39,6 +39,12 @@ const dbl=(cx,cy)=>{const[x,y]=cell(cx,cy);$('board').dispatchEvent(new MouseEve
  $('newitem').click();$('iname').value='Lamp';$('ibase').value='15';const b=$('pix').getBoundingClientRect(),px=(x,y)=>[b.left+(x+.5)*b.width/16,b.top+(y+.5)*b.height/16];dragTo($('pix'),px(0,0),px(7,0));dragTo($('pix'),px(0,0),px(0,0));dragTo($('pix'),px(0,0),px(0,0));for(let y=1;y<8;y++)dragTo($('pix'),px(0,y),px(7-(y%3),y));await close('ditem','ok');
  ok('new item',L.objects[15].custom&&L.objects[15].custom.name==='Lamp'&&L.objects[15].w===8,L.objects[15]);place(15,2,10,12);document.querySelector('#ocolors .sw[title="magenta"]').click();
  const f=clone(room(3).pos);dragTo(card(3),mid(card(3)),cell(2,4));ok('drag moves a room on the map',room(3).pos.join()==='2,4',[f,room(3).pos]);$('undo').click();ok('and undo',room(3).pos.join()===f.join());
+ // fechadura verde, numa fase a parte
+ const keep=clone(L);load(blank());ok('green key in the list',!!item(19)&&/Green key/.test(item(19).textContent)&&[...document.querySelectorAll('.obj')].slice(0,4).map(e=>+e.dataset.id).join()==='0,1,2,19');
+ dbl(1,2);pick(2);$('castle').click();ok('green lock offered',[...$('ckey').options].map(o=>o.text).join()==='white key,black key,green key',[...$('ckey').options].map(o=>o.text));$('ckey').value='3';$('cin').value='new';await close('dcastle','ok');
+ ok('green castle',room(2).castle.key===3&&/green key/.test($('title').textContent));ok('missing green key reported',check().some(p=>/green key is not placed/.test(p.text)));
+ place(19,room(2).castle.inside,5,5);ok('green key placed',L.objects[19].room===room(2).castle.inside&&L.objects[19].color===2&&!check().some(p=>/green key is not placed/.test(p.text)));
+ const old=clone(keep);old.objects.length=19;load(old);ok('a level saved before the green key opens',L.objects.length===21);load(keep);
  const back=JSON.stringify(L);load(JSON.parse(back));ok('save and open give the same level',JSON.stringify(L)===back);
  obj=null;pick(2);const left=check();ok('no errors left',!left.some(p=>p.level==='error'),left.map(p=>p.text));
  document.body.innerHTML='<pre id="r">'+R.join('\n')+'</pre><pre id="lev">'+btoa(unescape(encodeURIComponent(JSON.stringify(L))))+'</pre>';

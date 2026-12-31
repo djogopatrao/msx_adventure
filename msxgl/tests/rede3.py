@@ -335,7 +335,7 @@ def shot(net, name):
 def enter(net):
     """Do boot a partida: um cria a sala, dois entram."""
     m = net.m
-    ana, bia, caio = (6, 9, 12) if net.args.host == 0 else (12, 6, 9)        # as linhas da sala
+    ana, bia, caio = (6, 8, 10) if net.args.host == 0 else (10, 6, 8)        # as linhas da sala
     net.until('titulo', lambda: all(x.up for x in m), 4000, 10)
     for x in m:
         for _ in range(20):
@@ -481,7 +481,11 @@ def t_mapa(net):
                 ('direita da 23 fechada no alto', RIGHT, (23, 144, 40), 23),
                 ('pelo alto, a 17 leva a 15', RIGHT, (17, 148, 30), 15), ('e a 15, a 17', LEFT, (15, 8, 30), 17),
                 ('por baixo, a 17 nao leva a 15', RIGHT, (17, 140, 156), 17), ('nem a 15 a 17', LEFT, (15, 12, 156), 15),
-                ('embaixo da 14 cai na 8', DOWN, (14, 76, 172), 8)):
+                ('embaixo da 14, a esquerda, desce para a 16', DOWN, (14, 36, 168), 16), ('e a direita tambem', DOWN, (14, 116, 168), 16),
+                ('no meio, a 14 e fechada embaixo', DOWN, (14, 76, 166), 14),
+                ('a 16 sobe para a 14', UP, (16, 36, 12), 14), ('e pela direita', UP, (16, 116, 12), 14),
+                ('a 16 desce para a 17', DOWN, (16, 36, 168), 17), ('que sobe para ela', UP, (17, 36, 12), 16),
+                ('a 17 e fechada embaixo', DOWN, (17, 76, 160), 17)):
             got = walk(m, row, start, 20)
             check(what, got[0] == to, got)
         for room, front in ((27, 22), (7, 6)):
@@ -1194,7 +1198,8 @@ def s_lugares(net):
         spots.setdefault(o['room'], set()).add((o['x'], o['y']))
     neutral = {2, 3, 4, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 23, 24, 25, 26}
     check('salas da taca (%d de 21)' % len(spots), len(spots) > 15 and set(spots) <= neutral, spots)
-    check('e o lugar em cada uma', all(v == {{8: (76, 153), 12: (76, 153), 13: (76, 153), 9: (88, 153), 10: (112, 25), 11: (16, 153), 16: (36, 153)}.get(k, (51, 153))} for k, v in spots.items()), spots)
+    check('nunca na sala 5, a do easter egg', 5 not in spots, spots)
+    check('e o lugar em cada uma', all(v == {{8: (76, 153), 12: (76, 153), 13: (76, 153), 9: (88, 153), 10: (112, 25), 11: (16, 153), 16: (36, 153), 17: (20, 25)}.get(k, (51, 153))} for k, v in spots.items()), spots)
 
 
 def s_sorteio(net):

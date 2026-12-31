@@ -35,7 +35,9 @@ LAYOUTS = (['adv.sc1'] + ['maze%xa.sc1' % i for i in range(16)] + ['rooms/easter
            'temple/room_13.sc1', 'temple/room_11.sc1'] + ['rooms/maze4_%d.sc1' % i for i in range(6)])
 # Telas e sprites de uma fase do editor (tools/editor/build_level.py, numa copia do jogo)
 EXTRA = os.path.join(GAME, 'level')
-if os.path.isdir(EXTRA):
+LEVEL = os.path.isdir(EXTRA)
+if LEVEL:
+    NUM_OBJECTS += 2                                   # a chave e a fechadura verdes
     LAYOUTS += ['level/' + n for n in sorted(os.listdir(EXTRA)) if n.endswith('.sc1')]
 ROOMS = ['ROOM0.CSV', 'ROOM1.CSV', 'ROOM2.CSV', 'ROOM3.csv']
 OBJECTS = ['OBJECTS0.CSV', 'OBJECTS1.txt', 'OBJECTS2.CSV', 'objects3.CSV']
@@ -292,6 +294,8 @@ def main():
     c.append('const Object g_ObjectData[NUM_LEVELS][NUM_OBJECTS] =\n{')
     for name in OBJECTS:
         rows = read_csv(name)
+        if LEVEL:                                          # as outras fases nao as tem
+            rows += [[-1, 0, 0, 0, 0, 8, 8, 0, 0, 0]] * (NUM_OBJECTS - len(rows))
         assert len(rows) == NUM_OBJECTS and all(len(r) == 10 for r in rows), name
         c.append('\t{ // %s' % name)
         for i, (ol, ox, oy, oc, sp, oh, ow, oa, vx, vy) in enumerate(rows):
@@ -306,7 +310,7 @@ def main():
     # Preferencias do ima (linha 4) e dos dragoes (7-9)
     pref = read_csv('obj_pref.csv')
     assert [r[0] for r in pref] == list(range(10))
-    c.append('const u8 g_MagnetPref[NUM_PREFS] = { %s };\n' % ', '.join(map(str, pref[4][1:])))
+    c.append('const u8 g_MagnetPref[NUM_MAGNET] = { %s };\n' % ', '.join(map(str, pref[4][1:] + [19] * LEVEL)))
     c.append('const i16 g_DragonPref[3][NUM_PREFS] =\n{')
     c += ['\t{ %s },' % ', '.join(map(str, pref[i][1:])) for i in (7, 8, 9)]
     c.append('};\n')

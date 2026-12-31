@@ -31,7 +31,7 @@ def room(n, x, y, color, letter, size=62, cell=CELL):
     text(x + W * cell / 2, y + H * cell / 2, letter, size, halo=6)
 
 def trophy(n, x, y, cell=CELL, r=7):
-    cx, cy = {8: (76, 153), 12: (76, 153), 13: (76, 153), 9: (88, 153), 10: (112, 25), 11: (16, 153), 16: (36, 153)}.get(n, (51, 153))             # como em Scatter (world.c)
+    cx, cy = {8: (76, 153), 12: (76, 153), 13: (76, 153), 9: (88, 153), 10: (112, 25), 11: (16, 153), 16: (36, 153), 17: (20, 25)}.get(n, (51, 153))             # como em Scatter (world.c)
     px, py = x + (cx + 4) * cell / 8, y + (cy + 8) * cell / 8
     d.ellipse((px - r, py - r, px + r, py + r), fill='#e0218a', outline=PAPER, width=2)
 
@@ -69,7 +69,7 @@ text(lx, ly, 'The labyrinth between R and N', 18, anchor='lm')
 for i, (l, n) in enumerate((('d', 15), ('e', 16), ('c', 14), ('f', 17))):
     room(n, lx + i * (W * q + 5), ly + 48, MAZE, l, 34, q); trophy(n, lx + i * (W * q + 5), ly + 48, q, 5)
 text(lx, ly + 32, 'd: from N', 15, SOFT, False, 'lm'); text(lx + 4 * (W * q + 5) - 5, ly + 32, 'f: from R', 15, SOFT, False, 'rm')
-d.multiline_text((lx, ly + 48 + H * q + 10), 'Players see only 3 blocks around them here.\nThe bottom of c drops them into R, one way.', font=F(15, False), fill=SOFT)
+d.multiline_text((lx, ly + 48 + H * q + 10), 'Players see only 3 blocks around them here.\nThe bottom of d leads to c, of c to e, of e to f.', font=F(15, False), fill=SOFT)
 y = at(0, 3)[1] + 95
 text(lx, y, 'Side passages, not drawn', 18, anchor='lm')
 d.multiline_text((lx, y + 18), 'E - H   both sides\nF - I    left side of F\nG - I    right side of G\nI - F    right side of I\nI - G    left side of I\nJ - K   both sides', font=F(16, False), fill=INK, spacing=6)

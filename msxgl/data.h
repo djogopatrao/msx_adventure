@@ -5,8 +5,12 @@
 
 #define NUM_LEVELS		4
 #define NUM_ROOMS		32
-#define NUM_OBJECTS		19
+#ifndef ADV_LEVEL
+	#define ADV_LEVEL	0		// 1 = fase do editor (tools/editor): mais uma chave e uma fechadura, verdes
+#endif
+#define NUM_OBJECTS		(19 + 2 * ADV_LEVEL)
 #define NUM_PREFS		6
+#define NUM_MAGNET		(NUM_PREFS + ADV_LEVEL)
 #define NUM_RANDOM		11		// objetos 0-10 mudam de sala no jogo 3
 #define MAP_W			20		// area de jogo, em tiles
 #define MAP_H			24
@@ -38,7 +42,7 @@ typedef struct
 	u8  h, w;		// OH, OW
 } Object;
 
-extern const u8			g_MagnetPref[NUM_PREFS];
+extern const u8			g_MagnetPref[NUM_MAGNET];
 extern const i16		g_DragonPref[3][NUM_PREFS];
 extern const u8			g_RandomFlag[NUM_RANDOM];
 extern const u8			g_Panel[PANEL_ROWS * PANEL_W];

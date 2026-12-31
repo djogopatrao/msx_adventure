@@ -67,7 +67,7 @@ def finish(s, slot):
 def t_robos(s):
     m = s.m[0]
     m.type('\\r', .5); m.type('SALA 1\\r', .4); m.type('\\r', .3)
-    s.until('sala criada', lambda: 'YELLOW CASTLE' in m.screen())
+    s.until('sala criada', lambda: 'ENTER: START' in m.screen())
     s.bots('--room', 'SALA 1', '--level', str(s.args.level))
     if not s.soon(lambda: 'ROBBY' in m.screen() and 'MARVIN' in m.screen(), 12):
         raise SystemExit('FALHOU: robos na sala\n' + m.screen() + s.said_by_bots())
@@ -122,7 +122,7 @@ def t_versao(s):
     if 'YOUR NAME' in m.screen():
         m.type('\\r', .5)
     m.type('\\r', .5); m.type('NOVA\\r', .4); m.type('\\r', .3)
-    s.until('sala criada', lambda: 'YELLOW CASTLE' in m.screen())
+    s.until('sala criada', lambda: 'ENTER: START' in m.screen())
     s.bots('--room', 'NOVA')
     check('o MSX recusa os robos, que dizem por que', s.soon(lambda: 'another version' in s.said_by_bots(), 12), s.said_by_bots())
     time.sleep(2)

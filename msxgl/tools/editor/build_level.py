@@ -22,6 +22,7 @@ from make_data import frame  # noqa: E402
 
 PORT = os.path.normpath(os.path.join(HERE, '..', '..'))
 SLOT = 1                                        # ROOM1.CSV e OBJECTS1.txt
+NUM_OBJECTS = 21                                # os do jogo, a chave e a porta verdes
 FIRST_SPRITE, SPRITES = 56, 64                  # os do jogo e os que cabem na VRAM
 FIELDS = 'ol ox oy oc os oh ow oa vx vy'
 
@@ -38,8 +39,8 @@ def problems(level):
         for t in list(r['exits'].values()) + ([r['castle']['inside']] if r['castle'] else []):
             if t is not None and t not in rooms:
                 out.append('sala %d: leva a sala %s, que nao existe' % (r['id'], t))
-    if len(level['objects']) != g.NUM_OBJECTS:
-        out.append('sao precisos %d objetos' % g.NUM_OBJECTS)
+    if len(level['objects']) != NUM_OBJECTS:
+        out.append('sao precisos %d objetos; abra e salve a fase de novo no editor' % NUM_OBJECTS)
     elif level['objects'][5]['room'] in (None, 0):
         out.append('a taca nao esta numa sala')
     return out
@@ -63,7 +64,7 @@ def convert(level):
             key, layout = r['castle']['key'], 128
             assert key not in doors, 'dois castelos com a mesma chave'
             doors[key] = (r['id'], r['castle']['inside'])
-            flags |= 1 | (11 + key) << 8
+            flags |= 1 | (20 if key == 3 else 11 + key) << 8
         else:
             simple = [e for e in range(32) if frame(e) == r['tiles']]
             same = [i for i in range(1, len(layouts)) if layouts[i] == r['tiles'] and i not in (18, 19)]
@@ -79,8 +80,8 @@ def convert(level):
     out = []
     for i, o in enumerate(objects):
         room, x, y, sprite, attr = o['room'], o['x'], o['y'], o['sprite'], o['attr']
-        if 11 <= i <= 13:
-            room, attr = doors.get(i - 11, (None, 0))
+        if 11 <= i <= 13 or i == 20:
+            room, attr = doors.get(3 if i == 20 else i - 11, (None, 0))
             x, y = 76, 111
         if o.get('custom'):
             sprite = FIRST_SPRITE + len(sprites) // 32
@@ -127,7 +128,8 @@ def main():
             f.write(sprites)
     log = os.path.join(out, 'build.log')
     with open(log, 'w') as f:
-        done = subprocess.run(['bash', os.path.join(copy, 'msxgl', 'build.sh'), 'rom'], stdout=f, stderr=subprocess.STDOUT)
+        done = subprocess.run(['bash', os.path.join(copy, 'msxgl', 'build.sh'), 'rom'], stdout=f, stderr=subprocess.STDOUT,
+                              env=dict(os.environ, ADV_LEVEL='1'))
     if done.returncode:
         sys.exit('O build falhou: veja ' + log)
     shutil.copy(os.path.join(copy, 'msxgl', 'dist', 'adventure.rom'), out)

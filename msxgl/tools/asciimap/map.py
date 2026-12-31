@@ -175,8 +175,8 @@ for r in sorted(set(NAMES) - set(MAZE), key=lambda r: (NAMES[r].islower(), NAMES
 def maze():
     """As quatro telas lado a lado: # = parede, espaco = chao, : = chao onde nao se chega."""
     ids = list(MAZE)
-    want = {('f', 'E', 'R'), ('f', 'E', 'd'), ('d', 'W', 'N'), ('d', 'W', 'f'), ('c', 'S', 'R'), ('d', 'E', 'e'), ('e', 'E', 'c'),
-            ('c', 'E', 'f'), ('e', 'N', 'f'), ('c', 'N', 'd'), ('f', 'N', 'e'), ('d', 'S', 'c'), ('e', 'S', 'f'), ('f', 'S', 'e')}
+    want = {('f', 'E', 'R'), ('f', 'E', 'd'), ('d', 'W', 'N'), ('d', 'W', 'f'), ('c', 'S', 'e'), ('d', 'E', 'e'), ('e', 'E', 'c'),
+            ('c', 'E', 'f'), ('e', 'N', 'c'), ('c', 'N', 'd'), ('f', 'N', 'e'), ('d', 'S', 'c'), ('e', 'S', 'f')}
     have = {(a, w, b) for a, w, b in real if a in MAZE.values()}
     have -= {(b, OPPOSITE[w], a) for a, w, b in want if a in MAZE.values() and b in MAZE.values()} - want
     assert have == want, 'o labirinto mudou: %s' % sorted(have ^ want)
@@ -190,11 +190,10 @@ def maze():
            '  <  d joins the right side of N',
            '  h  these two openings join each other, f to d', '',
            'Leaving by the top or by the bottom leads to the screen written there, in the same column.',
-           'The bottom of c drops the player at the top of R, and there is no way back up.',
            'It is an invisible maze: the player sees only 3 blocks around.', '',
-           head(lambda r: 'SCREEN %s [%d]' % (MAZE[r], r)), head(lambda r: dict(c='top: to d', d='top: wall', e='top: to f', f='top: to e')[MAZE[r]]), '']
+           head(lambda r: 'SCREEN %s [%d]' % (MAZE[r], r)), head(lambda r: dict(c='top: to d', d='top: wall', e='top: to c', f='top: to e')[MAZE[r]]), '']
     out += [('  %2d %s' % (y, left(y)) + '   '.join(draw(r, y) for r in ids) + ' ' + left(y).replace('<', '>')).rstrip() for y in range(24)]
-    return out + ['', head(lambda r: 'bottom: to ' + dict(c='R', d='c', e='f', f='e')[MAZE[r]]), '']
+    return out + ['', head(lambda r: 'bottom: to ' + dict(c='e', d='c', e='f', f='')[MAZE[r]] if r != 17 else 'bottom: wall'), '']
 
 
 out += maze()

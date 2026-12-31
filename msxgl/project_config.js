@@ -37,6 +37,8 @@ else
 {
 	AddSources = [ "gen/music.asm" ];
 	LibModules.push("arkos/akm_player", "compress/pletter");
+	if (process.env.ADV_LEVEL)		// fase do editor (tools/editor/build_level.py)
+		CompileOpt = "-DADV_LEVEL=1";
 }
 
 Optim = isDOS ? "Size" : "Speed";	// o .COM leva tambem a partida em rede

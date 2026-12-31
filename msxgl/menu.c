@@ -176,14 +176,9 @@ static bool Lobby()
 			if (mask != shown)
 			{
 				shown = mask;
-				static const c8* const castle[MAX_PLAYERS] = { "YELLOW CASTLE", "WHITE CASTLE", "BLACK CASTLE" };
 				for (u8 s = 0; s < MAX_PLAYERS; ++s)
-				{
-					u8 y = 6 + s * 3;
-					VDP_Poke_16K(TILE_MARK(s), VDP_G1_ADDR_NT + y * 32 + LEFT);
-					Text_Fill(LEFT + 1, y, Link_IsPresent(s) ? Link_GetName(s) : "...", 5);
-					Text_Print(LEFT + 7, y, castle[s]);
-				}
+					Text_Fill(LEFT, 6 + s * 2, Link_IsPresent(s) ? Link_GetName(s) : "...", 5);
+				Text_Print(LEFT, 13, "CASTLES ARE DRAWN AT THE START");
 				Text_Print(LEFT, 16, "MINUTES:");
 				Text_PrintNumber(LEFT + 5, 16, Link_GetMinutes());
 				if (Link_IsPractice())

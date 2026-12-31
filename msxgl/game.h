@@ -65,9 +65,21 @@ enum OBJECTS
 	OBJ_DOT,
 	OBJ_PORTAL2,
 	OBJ_PORTAL3,
+	OBJ_KEY_GREEN = 19,	// so nas fases do editor (ADV_LEVEL)
+	OBJ_DOOR_GREEN,
 };
 #define IS_DRAGON(o)	((o) >= OBJ_DRAGON && (o) <= OBJ_DRAGON_RED)
-#define IS_DOOR(o)		((o) >= OBJ_DOOR && (o) <= OBJ_DOOR_LAST)
+#if (ADV_LEVEL)
+	#define LAST_KEY		OBJ_KEY_GREEN
+	#define LAST_DOOR		OBJ_DOOR_GREEN
+	#define KEY_OF(d)		((d) == OBJ_DOOR_GREEN ? OBJ_KEY_GREEN : (d) - OBJ_DOOR)
+	#define IS_DOOR(o)		(((o) >= OBJ_DOOR && (o) <= OBJ_DOOR_LAST) || (o) == OBJ_DOOR_GREEN)
+#else
+	#define LAST_KEY		OBJ_DOT
+	#define LAST_DOOR		OBJ_DOOR_LAST
+	#define KEY_OF(d)		((d) - OBJ_DOOR)
+	#define IS_DOOR(o)		((o) >= OBJ_DOOR && (o) <= OBJ_DOOR_LAST)
+#endif
 
 // Object.attr dos dragoes (> 0: mordendo, contador)
 #define DRAGON_CHASE	0

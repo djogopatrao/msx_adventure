@@ -27,6 +27,7 @@ def frame(exits):
 
 
 def level(name, rooms, objects, layouts, patch=None):
+    objects = objects + [[-1, 28, 80, 2, 5, 8, 8, 0, 0, 0], [-1, 76, 111, 1, 4, 32, 8, 0, 0, 0]]     # chave e porta verdes
     doors = {o[7] & 255: i for i, o in enumerate(objects) if 11 <= i <= 13 and o[0] >= 0}
     # As salas do jogo sao as que se alcancam da 1 e da 0; o resto da tabela e sobra
     used, todo = set(), [1, 0]
@@ -78,8 +79,13 @@ def net_level(rooms, objects, layouts):
             if r == room:
                 for y in range(row, row + 4):
                     tiles[y * 20 + col] = tile
+        if r == 14:
+            tiles[440:] = [32 if x in (4, 5, 14, 15) else 128 for x in range(20)] * 2
+        if r == 17:
+            tiles[460:] = [128] * 20
         return tiles
     l = level('Network map', rooms, objects, layouts, patch)
+    l['objects'][8].update(x=132, y=76)                 # como em Game_LoadNetLevel
     # Na rede os objetos sao sorteados; aqui cada um precisa de um lugar
     for o in l['objects'][:11]:
         if o['room'] is None:

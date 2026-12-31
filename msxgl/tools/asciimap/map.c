@@ -2,6 +2,7 @@
 #include "brain.c"
 #include <string.h>
 void World_Start(u8 minutes);
+void Game_LoadNetLevel();
 
 static bool g_Seen[NODES];			// alcancavel de algum castelo: portas fechadas, cada um entra so na sua
 static int g_Region[NODES], g_Todo[NODES];
@@ -31,12 +32,13 @@ static void Explore(int slot)
 int main()
 {
 	g_NetGame = TRUE;				// o mapa da rede
+	Game_LoadNetLevel();			// o lugar da tabela, antes do sorteio
+	int cupX = g_Objects[OBJ_CUP].x, cupY = g_Objects[OBJ_CUP].y, w = g_Objects[OBJ_CUP].w, h = g_Objects[OBJ_CUP].h;
 	World_Start(5);
 	memcpy(k_Objects, g_Objects, sizeof(k_Objects));
 	g_PlayerRoom = 1;
 	ReadMap();
 	g_Pc.level = 1;					// sem contar perigos
-	int cupX = g_Objects[OBJ_CUP].x, cupY = g_Objects[OBJ_CUP].y, w = g_Objects[OBJ_CUP].w, h = g_Objects[OBJ_CUP].h;
 	for (int s = 0; s < MAX_PLAYERS; ++s)
 	{
 		g_Players[s].flags = 0;
@@ -51,7 +53,7 @@ int main()
 	fclose(f);
 	Load none = { 0, 0, NONE };
 	printf("cup %d %d %d %d\n", cupX, cupY, w, h);
-	static const int spots[][3] = { { 8, 76, 153 }, { 12, 76, 153 }, { 13, 76, 153 }, { 9, 88, 153 }, { 10, 112, 25 }, { 11, 16, 153 }, { 16, 36, 153 } };	// como g_CupSpots
+	static const int spots[][3] = { { 8, 76, 153 }, { 12, 76, 153 }, { 13, 76, 153 }, { 9, 88, 153 }, { 10, 112, 25 }, { 11, 16, 153 }, { 16, 36, 153 }, { 17, 20, 25 } };	// como g_CupSpots
 	int spotX[NUM_ROOMS], spotY[NUM_ROOMS];
 	for (int r = 0; r < NUM_ROOMS; ++r)
 	{

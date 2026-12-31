@@ -145,11 +145,11 @@ class Party:
         h = self.m[0]
         self.until('menu da rede', lambda: all('JOIN ROOM' in m.screen() for m in self.m))
         h.type('\\r', .5); h.type('SALA 1\\r', .4); h.type('\\r', .3)
-        self.until('sala criada', lambda: 'YELLOW CASTLE' in h.screen())
+        self.until('sala criada', lambda: 'ENTER: START' in h.screen())
         for m, n in zip(self.m[1:], ('BIA', 'CAIO')):
             self.join(m, n)
 
-    def join(self, m, name, there='YELLOW CASTLE'):
+    def join(self, m, name, there='WAITING FOR THE HOST'):
         m.type('\\x1f', .2); m.type('\\r', .3)
         self.until('sala na lista', lambda: 'SALA 1' in m.screen(), 15)
         if name == 'BIA':
@@ -160,6 +160,8 @@ class Party:
     def start(self):
         self.until('os tres na sala', lambda: all(n in m.screen() for m in self.m for n in ('ANA', 'BIA', 'CAIO')[:len(self.m)]))
         self.photo('sala')
+        check('na sala, a ordem de chegada, ainda sem castelos', all(max(m.screen().find(n) for n in ('YELLOW', 'WHITE', 'BLACK')) < 0
+              and [m.screen().index(n) for n in ('ANA', 'BIA', 'CAIO')[:len(self.m)]] == sorted(m.screen().index(n) for n in ('ANA', 'BIA', 'CAIO')[:len(self.m)]) for m in self.m), [m.screen() for m in self.m])
         self.m[0].type('\\r')
         self.until('partida', lambda: all('TIME' in self.panel(m)[0] for m in self.m))
         code = COM.read_bytes()
